@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>OctoLaserGRBL</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{--bg:#111;--panel:#1b1b1b;--acc:#e03131;--ok:#2f9e44;--txt:#eee;--sub:#999;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--txt);}
+  header{padding:10px 16px;background:var(--panel);display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #333;}
+  header button{cursor:pointer;}
+  .status{font-weight:600;padding:4px 10px;border-radius:4px;background:#333;}
+  .status.idle{background:#2f9e44;}
+  .status.run{background:#1971c2;}
+  .status.alarm{background:var(--acc);}
+  main{display:grid;grid-template-columns:0.85fr 1.3fr;gap:14px;padding:16px;max-width:950px;margin:0 auto;}
+  @media (max-width:640px){main{grid-template-columns:1fr;}}
+  .card{background:var(--panel);border:1px solid #333;border-radius:8px;padding:14px;}
+  .card h2{margin:0 0 6px;font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.05em;}
+  .jog{display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px 48px;gap:6px;justify-content:center;margin-bottom:10px;}
+  .jog button{font-size:16px;}
+  .steps{display:flex;gap:6px;justify-content:center;margin-bottom:10px;}
+  .brand{display:flex;align-items:center;gap:12px;max-width:950px;margin:0 auto;padding:10px 16px;background:var(--panel);border-bottom:1px solid #333;}
+  .brand img{width:48px;height:48px;border-radius:10px;}
+  .brand h1{margin:0;font-size:20px;letter-spacing:.03em;color:#fff;font-family:inherit;}
+  .steps button.active{background:var(--acc);color:#fff;border-color:var(--acc);}
+  select{background:#000;color:#eee;border:1px solid #444;border-radius:4px;padding:6px 8px;font-size:14px;cursor:pointer;outline:none;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0 L10 0 L5 6 Z' fill='%23999'/></svg>");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
+  select:hover{border-color:var(--acc);}
+  select:focus{border-color:var(--acc);box-shadow:0 0 0 2px rgba(224,49,49,.25);}
+  #espCfgBody td:nth-child(2){min-width:180px;}
+  .espCfgSliderRow{display:flex;align-items:center;gap:8px;}
+  .espCfgSliderRow input[type=range]{flex:1;min-width:100px;}
+  .espCfgSliderRow .espCfgSliderVal{font-family:monospace;min-width:34px;text-align:right;}
+  button{background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:6px;padding:8px 10px;font-size:14px;}
+  button:hover{background:#3a3a3a;}
+  button:active{background:#111;}
+  .zrow{display:flex;gap:6px;justify-content:center;margin-bottom:4px;}
+  .pos{font-family:monospace;font-size:15px;line-height:1.5;}
+  #infoOutput{white-space:pre-wrap;font-size:13px;}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+  input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:8px;background:#333;border-radius:4px;outline:none;cursor:pointer;transition:box-shadow .15s ease;}
+  input[type=range]:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--acc) 0%,var(--acc) var(--fill,50%),#2a2a2a var(--fill,50%),#2a2a2a 100%);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--acc);margin-top:-6px;box-shadow:0 2px 4px rgba(0,0,0,.6),0 0 0 0 rgba(224,49,49,.4);cursor:pointer;transition:transform .12s ease,box-shadow .12s ease;}
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15);box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 4px rgba(224,49,49,.25);}
+  input[type=range]::-webkit-slider-thumb:active{transform:scale(1.05);background:var(--acc);}
+  input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#2a2a2a;box-shadow:inset 0 1px 2px rgba(0,0,0,.4);}
+  input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--acc);}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer;transition:transform .12s ease,box-shadow .12s ease;box-shadow:0 2px 4px rgba(0,0,0,.6);}
+  input[type=range]::-moz-range-thumb:hover{transform:scale(1.15);box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 4px rgba(224,49,49,.25);}
+  textarea,#console{width:100%;background:#000;color:#9fef00;font-family:monospace;font-size:12px;border:1px solid #333;border-radius:4px;}
+  #console{height:140px;overflow-y:auto;padding:6px;white-space:pre-wrap;}
+  #cmdline{width:100%;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;}
+  .full{grid-column:1/-1;}
+  .warn{color:#f08c00;font-size:12px;margin-top:6px;}
+  a{color:#74c0fc;}
+  table.cfg{width:100%;border-collapse:collapse;font-size:13px;}
+  table.cfg th{text-align:left;color:var(--sub);font-weight:600;padding:4px 6px;border-bottom:1px solid #333;}
+  table.cfg td{padding:4px 6px;border-bottom:1px solid #262626;vertical-align:middle;}
+  table.cfg tr.changed td{background:#2b2200;}
+  table.cfg input{width:110px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:4px 6px;font-family:monospace;}
+  table.cfg .key{font-family:monospace;color:#74c0fc;}
+  table.cfg .desc{color:var(--sub);}
+  .cfgbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:nowrap;align-items:center;overflow-x:auto;}
+  .cfgbar .warn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;}
+  .tabs{display:flex;gap:4px;padding:0 16px;max-width:900px;margin:10px auto 0;}
+  .tabs button{background:transparent;border:1px solid #333;border-bottom:none;border-radius:6px 6px 0 0;color:var(--sub);}
+  .tabs button.active{background:var(--panel);color:var(--txt);border-color:#333;}
+  .tabpanel{display:none;}
+  .tabpanel.active{display:contents;}
+  #modalOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;align-items:center;justify-content:center;}
+  #modalOverlay.show{display:flex;}
+  #modalBox{background:var(--panel);border:1px solid #444;border-radius:10px;padding:20px;max-width:380px;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  #modalBox p{margin:0 0 16px;font-size:14px;line-height:1.5;}
+  #modalBox .modalBtns{display:flex;gap:8px;justify-content:flex-end;}
+  #modalBox button.danger{background:var(--acc);border-color:var(--acc);}
+  #modalBox button.danger:hover{background:#c92a2a;}
+</style>
+</head>
+<body>
+<div id="modalOverlay"><div id="modalBox"><p id="modalMsg"></p><div class="modalBtns">
+  <button id="modalCancel">Anuluj</button><button id="modalOk" class="danger">OK</button>
+</div></div></div>
+<header>
+  <span class="status idle" id="statusBadge">—</span>
+  <span id="posHead" class="pos" style="margin-left:auto;font-size:13px;"></span>
+</header>
+
+<div class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAA0w0lEQVR42o29d5wlZ3EuXFXv2+GEybMTNmuTdpVWEiCCLBAiCEkYkQyCK5tgki9gwMb3AhdMMObCNdeBYGwLmUswUUQLhCwJkBBa5ZW00kobZ3dnZndyOLm737fq+6PD6TMzsr/hh3bmpO6urvhU1XNwYMPZAIAIIgKAIkCAIoKIQAggAAIAAPELsh9CBBGGVT+I2PnK3A8jIAAiwOo3Uv5YT/ND2Qelp0SI/9m70pPB3Oe3X4xCgCIguVdm15UcSwsgIaRvE0QEEUAQAAQRebrDSyoFjP/MP5F7PH4Kkxdg/vGVH5h+CP5XYmq/BhGe5i3JI9mtQlx1LQLJI9hxU9NfJP4MAkl+2hcYCxVjecHTXw90CqLj/EQw91T6O7av6T/9QPz/ISB8+tevfkREeKUQMVGxpzuf+GQ1SvZpiRIiKhBBARYgwtT6Vh8+f88RMbtjlFOcvEVI+jumQlz7FCVV+f/qoNT5SCaLjo8UwexvxLzuCwAyAxKJcO4QCJAYriBoAEBBQEhNkeJfEsNgiS0wd4WyWpM7f5f0HCW2V5DEhjHRShTBWLVl5eWhCK+SGK4yw0SOOQcUHwk7NRQ7b0DOLUj7GZHON0lbhUREJ7ddAEiyuyqxM+L0uG3Rcs5cUQQRM3/ZPg9sOzWEnGxSv8AiiIAoghT/BgDAQu3YEMtbgOPQkQq30wF3GqZkh8LVwhWRnEoigGAciyi+SZ0OM/e5OnPgKJRdAaaqmR0z7+ozGSFmkUUkeRcCiSCCQPIiwbb8pO1UEYUIQ5aWEWtFIWm0SjEAGEZjQQQVoe+Qo4AFhAWQUsGlukyU6EA7sCBCYg0g6bUjEmVGjanTTgWX6Z2s4f10LIX2NYMAUt7ppFaAnXEK8wLPNBcRJb45gAB2deCOXZoibEQcGB4sySUb4PwR3jHIw2VbcISBmiFM19XxeXn8ND0+xTMN8B1VcGILwbw/FJacf0EAQIlPJjG/5C7Gz2TvjAWZZDeJLqzyHrHpoe5IGTBRaEyjYizcOMqlokyMLnUW7fNLdF4SgckKP5taggWst8zZg/IHF+JLdvJZ3WHRMYDMkrlnIEQAalo1tqBuPaK++0h0ZB6LrqPjM2zfzuS6EZFZAAEzZxSfL+ayocQRpx43NgXIRCyAko/3yfUOjJ6dXBmmXlDiDAoEANJ/oX3rBBGAMUsF8lEsMSaJ/+k0bwBCaFooYfS2Z+DbLuUBtxopj92eqFGDsAWIghIHUEnEBK4G31VTdf9f7sKv7ZcGuL6DVoQ4M3wEEGwbU/JuYAHEDpPJvLFI5lyTnDcNb/mkNr4uVewaTM59zdQGIVWM2Mwxy48QEQQhb/gQnypmtp73l4TQiHhnKfrM8/lNlxoxNR7YVt56bnH9VgKJlmaUBgQmAAIkQiQEhIihFUBBRy/cQbt8fHLaTgXKdYhFQEAIILXnjgQmvrOYuvrkVqVyyF8hJi9L4iHmk1UEQFXqXpe8AvOJaTuTyswq+TMWTZrEtBNaTK0zu5OEksY2AqlH8sxB8/FLoueeY0PTcoe29u08RzmObTXr44clCoHikyVIQpwACqEgimUMwW7tlXM8OLYMJyvoaeJ2goSyIo/PGTxK/k7n/CmmYsjUKg2YmYBEQBW7BiFTDYnjeGq4igAAuUM67WideNwsP87dGEyejQ1PITQsnNtrP7yXt60PC93WBMbr7UfXbc2drp18khtVJA2J2nFydEpNPTEZIA8Uy+6SPrQkZ5rkaoxPDAEFIZFvlqynfyVnlNVTgnEui9KWL6aql6qIoFD8R9vEMPnonAok5YgkmkFZ0GpLK/WEkggrlUvypwgBGIEex3z0GTxaDPpHpNDT460bbk6dCmYnw8VZ5IiUbhs4YhzO00PEl06JUro6WDK7++meaWiJ1gQdCoO5gANJ/JbkZCQLU5hXuXZCmRoLYOxCYqUjSVzXympTJAsqqVSYURgFECiRVlrvISBw7HNwRYqGCIG11+3gbcXQKYnvS2HDVq+7B0EQhbRGdEAAhBMp5+56Yvdp9GSWgmfdomwvBG/Yzq3IxIITWrMazGoDEIw/Ovn0OO+UDmmm8SmutQSzy1eF7sGcQ44vlDItSIqGJDQ+TRmJ7WiVmqpk1XvAsL3bvmuPicJweAiLRQlr9db8NKHN7lmsbFnCllxRYvPSvveCRMJWzS3yWb3q4VmcDUijQFaHYucdynyqJFl/6j0SR94RQTA2vTT2JLcGCTrr/yzZ7Sjx09Jp9bFjB6wQiJAoTjckby4R8xWj3KOMALgeAAA3qmANgorTcIRYdyhNlKWdecbJCXREIN8HRulS5vJRiYyNKwZp4zWAiApBU6xdkitxJHVGiBlOkQvtWbDPx/u0mk9ArJU6klUbkks0M51HABast4xlIa18V2mNYjktMdAK9jh8YT8bw5pIxYWNRrHAsSOOTbkDJ8L8f9MSAoQ5vhylrSIwxl48yL3HMLSEqb2IiEKMrNQDwyxaUcHXhGDb15HWtdJR0SWFr0i7FksrKp07m6RsT7wSJalfWmVlbj8u/IUIKo2o7KuLdhQGu1UzhEMTzcm5sKvoKkqy94hlcxnWF2xkASkNtAyAFgGQgSk2qzhkMLaL3riqEIzzxpy/IAAECFnWF+zGEj1VgYIGFgAEFlisBOv79bN2lEsuzNfk4Hiz2pCuombpSBjbmEiCbSQHimWAAMDJ1erUO1GSW+aK905rkjTTAQAhxFrLXHVR9wde4p07agsOCbozzf5v7Kt/6eY5y1oTAIBhGC3YkrbNSFDAGgBPMFPIJGRI5sQE4gRYYnVGWQ2IiLEkLAJYdOxIUR9cTuzPCpJEH33t8PWXFoYLAdooCPHxM97f3h7e9kSz5CvmldaU3XdcBRhklYEqdvVnFcuaLiZxcpRYr4AQYaURve5ZpRvfoDfxuFlcsEuLjYV5P1q6+vfWnb9r5Cf75llIEYQWLh6wzxmyIQsIdpWxUExLFMA0H09LviT+pt40wTVRMBfHCWpVXFpEJPA0HFhyDi4qVwEzokTf+MC2t1/G5uRTzbkprFaxvrStWP39i7uPL+n9p1oFV8lqRCv7k7AD50g9jyp1DyXhGXmFaOJsQhLjS+42AUSRjPbQV15pi+HMDx4v3nif2n/SGXFVb9HOnZl+1oVDLda3P7JcLDotC3v7+eJ1UcgiAq6HpW40FhiAIYngmCt3V2UnKEAxcMUMzEJEC7PYqgMSugr3z+snFlXBoYVq9Gcv73/n5XRy/wHFdHyyeOODzs2HnKWWu6t7+cIN+pZDWGmBUiu9MialRlJA5g6eJIo6H/ZS95KhLkmK3bYAASRoGLhiO+7sDf/s5tJX9oHWhYjlV8fN374Ut2+x84eP/uGlO2+4da4RCQG0bBYaaXlJtmyCvm4FoACkFZlaS5LaPcbGMv8jSaxl4bKHBddhFgBuBVStWFAUu9HAACJEVoZ76I9e0D1/7KiL+tgp9323q4eXHU+prz9mHjztfu7lwWVbnX/bL55DdgU6m6VruMJ7Sxswy1UJST6Vh06w7TSTx6zIYBnvPOn/y33N7qKvkBHVEw38xWH57yM6gNaGTXLu5tLdB+vk6PkWGiFhdglInFufUA/NyPQyD3bhi88uvmBbVG8EhoGAAPOgJIgAoe3u8n533P2Pg2a+xkPd3gXDahOGWpnAimVYbCEitEJ7yZ7i1j6cmgog1L88pA7W3XVlBSzsOTc+KC/b464rimVe3ZiSdo0tiHlMu0NAOY/D7XJvZSdEkue7ffzeo3zTY+w7DgIbBq2EAU9XMWiR70aaeKjXMVYKPky1qBHpEgVL7H3pIXmson5vb9/27U6tHn72rvovDsJHr9TaNAwLpelcUiUSG138Hz/BA3PO+TsGRoed41PhN29b3l2i91/sD1CzYdWZpiiFrVBGBxyHGJlbgTtRAxEEBhZEEM93/uxmawW6XGILCCvbdllZyywoakWjTec1ao2yeK3EWRMsNEAEHSUsQIiBwS3d9hXnQmAjH0FEjBVA0ChTDZxrUU+399FfM3QV7v7Uxu1DdQgDELdZ2P6Pv6h85taTn7zatc0whZeSpM513U/cAhu3Dv/f9w8WggWQEJQ6Oj36uq/MfOK+4EvPL0wvw5mmchU2EWIDRMDAyJV71O+W7UwdXQUs4CDMNBABtFoJ+uAaQLesqNN0B9KedCCkDaFJmoBmkBKiCGgEJOQkYYJGaK/cJc8YieqCSmHL4pmFQCulEBYjebKiD1bgTGju+kPHWzzxo4e57Jq960E7pz9waf+/NpzfHYfLtoa1ACjppEDJw98e9/cMwZ9c3pw7/EjV4COnsRY5z9wI331D4fIvqZ+dIgReiqTPEa3o1GwQRD3kEDhy4bB9yS7nq/exV4zLa3RUilyt1f+MGw+InVFshYBiq5O0mkpzIc7qe8lQJE6g1Dx6rxTUq1ytcHlY/FLhdBWOnG65jmYBz9G/mJD5qn37cx1fzBu+LvdNSE+pcOlo/e9e64QnT129uzy+6AUGKb11hBBaHCrRxetb0ycXa9D9Fz8OfjtVrtSjZ2+Eb7wheMsl9I17zWC39jQyg++op8aDU4s4VC5EQWNh0jarjJriixYERIpVs8Ms8mhsFruzRnP6Sso3cFMHLXlgKS+dNuyMkFwQihEg4a2KQbHSttzX88CJaKZiHIUC4hGcrMFcCM/ZZEs+GZYPf/gDTzy6D3a/+u3/1nIKvQDB1v6qsR11jLGytbfKEjil3vfeFIXbf//go/d+6uMfsszlAl6y0cxHdLKmPIUsohXMVs39J6Ku/l5F1vFku2sUGyOYdfPT7lQOII2TmMQ+JNcc7zA4WlmeYZqUtbG1TpgyTegEGJAFgTD6v1fTpZsCLIgipGLXbw40EHXaqBME6Cnghh46NV1puEMf+4s/3f/IY6+++tInw63/cg+v63IUWM/pgFtcBwhluNu9YZ99rLnpja968QP3P/QX73tnWNgwMV3f2EO9vooB+zglEEW/erJBpW5EVgW+dIP5P1cpxSEzIGZ1nGQtHMz3YlahPXlFo842LuSAdwJgTLs+yB0t/CT5JKi35PKt+Ed7IyIulYAU1UL30eMtRyd5Z1xqWQZjQJFuNgOt6JZb73jT9W9j2/jSvc6PniieqHY9errkKBAAZnE17p/oGquWbz5U+OI+xwaN69/4lp/++y2KsNloEZG1FDEkFZIAgPiOeux4oxoqUrpQFEbz3863V+zAeii0ovhK0x/kpNZPulQSQ1rU0VaKVTDttLVVrj3yEjcZVqS4cV0nGKOjRHBkzLgafR8cx11qylwl0pShOaIIllvwyITs3aTP7Z6/7u3/8yMf+vObfnxTFEElovf9xHzwxwYQCEAYRQhFfIf/18+id94ULoUURvy9m7736b/62PXv+siOwvT5m539p7naYoXtdoEmnKtEy3VxnILnkO/QsTGTVsdZ+ZvdY0kHd5KWbgq9QtbdahvL4Prdkuv5gTAwJoAu5pUNc0aKcYmvAOpG9nRFn74oGh01w+vZ9fzl3h2Xf+JkJdBaZ1k5NkO5eIR//GZuBPzu7zXOqK3dPX3FxolD0+EHX+hcc3bkQssYm0ENjqaQ/VuPOX/zK7tz2Ku4Gxq1+igf/8Jr/XJBvfrr9NBpVXSR03BiDPT69ref3FJaOBYEralJmpygTxxwn6x5BZ1Io53ZIaMkrZAMjE2wDBHo6JvnGoexQQnETXrpxJIoreaznm5ifITywm1UciTGvoJW0F+CkV5n4TS7LloBEGCBokcPT+Of/Eg+/RL+4TtKj06cNuEJUD23PImvPLsGNgwsEsU1vAhAK2KXaq/YVTg57V51rlV8AEhfsLl4as7+yU300KQqeGhzqK4RWdej+3yutFpEAMRF116xzTt0gPMQICadV+oM8yCYjlflQlsSoAtdg9DG13D1hFYbuOrAm5EQAgvb+/lvXgHVpVBr6OmBsBUN9Bdq2H3zg4vdZUdYAOIBASDCxSofmZFaoPeO8oYeQxC9ZDd4Wki5BU95jvJc5brac7XvKq0ch+SSLaigsbmXi57+0WPeV/bBQ6fJgCIUJEIUQtCKFpaDD7xi+Pmb6ovTc47rLC+BZXzRJcVbnuL5pnIUdMb3rKeIK+dB8kAtAiLpfChfa4Au822YR8MxbWsDi6fEcaTZQARxHDV/auIdl52z7/DAD/ctlIoOEgpz0aNq3fyfV8IrzsGJxRBsVGtKXxf98KD7gwealgOV1J8CAIqIiKy1AOrVF+tXnRNVWxaAL1ofXL3H+fkh/e4fm56SUw8lRiTrS8Grn9P3zsv0zMlJRzsiUK+T42DBTRSj3XfJZ9Jp31VyiU6sOPmJGVXqGsREt7DTPxHkpmjS7IFyI2SoFC62pM+FrZqrDe7pA8cBa0SqC1ft7e72naVa2OPytkF3Yom39ZoPvZCLUO/xrACXPLx3wn/z95W/+RnF9RdU3Q22e7sa2C19u5qFLTMy3CxtmcXB7907f9k22tZrjHCfZ4iDTX3qN8dpugYXb6SSijb06LdfVv7LK9nOjJmQlcYwpKkz4qK6bUL/7BDoTEo5iKPTIAgR1gKKAAV0Ng2Ur+BTwK9j+GhlK0Bir6+/cHe07Tm6i+zcjNq8Vay1QWRgbuwDz/Lf90yaaxU//h9wb2A+/jp/nbdQC4lQWFATnpgXIfWpj7y/WCrt2rElCMKjx074njc1PfvI44e7u8uuA3/5yc+NzZvnbQQJICJgpj6v+eGX9P+3rzdHS/TN17t9blO4VpltCGlCJEUzp1BCmQzxc/siI55LK8vKGEPuLKHyDc/8ZEtaasSOPvHxyexnonJJ3zlGlGjlgVySJaOOhOZFwzA/y91lHBoSFFakWhYOzHp/+fPmb4/yF960/qrt04s1rdAQCTNaQSKlECcmp4IoGh1ZV6lU9z/+ZKlYWlhYPH7yRLlc7u/rjtuGzO1G/HIDX7q1/g/Xj7z7GzNn5uXDL1bP3CQDPYUoCq3QzDTOTNvBHvXwjF6yuujECdwao5HY2aJvz23mZYSgBVdPL3Zk3yLxLEc2OJGMf2TTUaGBsODuvUA9dMCemISppldDeHBc7jjCvz0ebhoufP+DQ1eum5hbCh6c7rlsa0UsCIhLUnARlCqUCo54XeUyCPb09BY91zKXu8sFr+h6vogUHHGVCCOgIOlfHy9fflbtzectr/+zjX/6jemrvtp84dneFdudC4adLsHmrJR7+IKLC7f8lkJjSi4kkx4r2qJJZpNDdSVL8FYUq7LWkOgaPZ/Y6DpGqxAACLt8/Nf7zb7jcHqR5uu82ORAyHFox7D7qTf2ve35fmHhlAoaX3/E7+3hssuLdXE1jle9o4tKIYyPTxhrH3zokUardXLsRMF3l6u1uZkZz/HrtYIiPLrkTtahy22Foe0t2Trq7zxeeO8lld/rbtz7ibO+9QB869ezf3VrPbJS0KrXx/6yGn3MHpnnLl8jAgEwYTKO07aldmbXngmjuIbqmOHGgfW7sxxnrSiWAz5iBApAREiICCML1VbkEA+WVX+X2tDvbB5ytw57O4f1OevdTT3Wa8xNj0/1+HjL8e7P/gZ++FZVCOa0o04sl//w23B0ISr4rrUsLGEUKqV833McpUjFd8WwFcvNVrBtwP366+1ZXY3Isi0Pv/arwX+/JLr2nEYtVMObRkPddXxenpyRsXkzMR9NzEdj08Hssp2vsGEsl7SryXI6ipmCEKmrToFXEoknfNM8G5MmXmZXKGviZAkunVRnAIgEAgiLtWCoh677vd6rL+49fxRHesQlRonABLZZb1RrlWPNZiMc7MJ7T3e96wfRF98ysk6dnLdQLuKTM3RkQf76kx8dGBy01hZ9HxVVKpW5+fmp6bnZmblGvaFcZ2iwf9OmDfMLy//4z187NItn90Ejwj5eePeLR9/79akN/V2XDNdPHDpRKHibuktnb/f1eQXQHlCpYfVMVT8xEd2yf+mnD1RnqlFv2ZX01ouVdu0aW1w7N7YdzQ4RnZ/RXDnSnTXLs2JPgBCMQBAEb3pBz/985bodw8jVSm1+fnmuYUJrrRHLAIiEpGikT/9usvzKG+p/fNXGV++szp5pOY4XtNTcnHEdtWvXTu35C/MLR4+O3b//kacOHVucX1AQuGQdAgZqhKgK5f6+3qKru3zWBEi0VG29Zk/rsas3v/qGUz98S+HZG3mpZSuLS0vzgoJASIq0q/tKxau2dV+zt/f91wx+9sez37l72fc9pZI5vXx3p3OGuXPmWWInnaQGtu1bcvFOkn53EtGMBZLwn9+1+frnF+qnTo3vXxBjFAIpUIq0UgAaESIjjuCdx7ve8O3WH1y+4X9fI3Mnz3ieH4Zq7CRXloUIFxcX77t//49+9svZMxPnbPKu2dv37J09Z/XjQIFd4jDiM1V44ET480cnx4zceD9cMFwoUSNCZ3F25lMv6z0xPfSaG6e+/6byM9c3A4W+QhEQFhHgIKo1F5ZnF1Hr9UP9X33X5svO6fng18YNaKU65g/SudLEv2ZDPxloiAMbdq8cVudklAMZOrNPAYAoCr72nrNefQmdfvwpW28qrUmJ1mSNCiIJWtisc7OJwDBe9d92S/jS5418+209M089ioQm1EeOcAnp3uXSxx8gxyvXl2avfU7/W1409OxNtmSWo0Y1araiMGQWAFRa+UWfvYGbDqj3fmvusi38tdeFwoEVUihdW8591ZcXHj20dMNL1XCxAQ4WPPB9dD1wPXEcBiPWgmEmr7D+vN033W/f+uUxN56gWLHwAskkaNLITZIaAAFV7B7ElVsL7cI989kiohVV6uGHX7XunS9yxx95gkyktdYORSFNTeHCDC7NwsK81BsS1jli/5P3Q6Gv8JP3DddPPmmMFXCOHBbNetIUbnwCTy6aK89zv/qeLe95gR41E7XTJyoLS0uLQW2Z6zVVq6jqEtUqEtRD21x67ubWjuHSZ+8IN/d7z91qmqEwiwor116x/TsP1PadCC4b8aKGbTSgtsStKtYqUGuS56HrASKCMUtTc899xnAk/u2PLRc9nRvUwxUVWH5DBTER0MpWc+e8dgz6YDPkczc5//zO9UvHDnEQKEcpoplpHBtjE+mji4UnlvQlF3g7z6JpLv713fLQHHzzT7dvo/H52cWukluZw0bdv/m0+5E7Q1Xyb3jPWR99ud9dPTZ9cjxohfWGWpjGxpJ/ZMq9b9y544T+9Zh6cFJPLriedUBaF262j8/6v37KvnybeL4BpFazOVCUvXs2fOn2hRMV9dw9zsVnI5YLtx1XtZYuCMzPMCCVywhKwNpWtXbZszbfdqBxetG6DuVqMszNza0sXrWs7levmOVHFBFCaIXhm67YWIoWZ5frvqsIaWIcahW58PziXafcD91umqxumwNPq+OLeGhaXbO3cPl2e+bJJd/3Jhadh8fku0/IXTPmrS9b/7FX9fTbqfHHJjSiIm9qAhyQUnf33/2W7zgNC5E2SALouZ6daG06Grxnr//WYXr2FvztIb7/Sb5kDxW7xdF6emLq8vPWvfH5gzf8x/zkHc7OPmcplEentA/8xWsLL94YHTkSWIMjG1BpalZqg+H8m1/Y/6c3jpd8X3KrJblMkFfMCqlC17o1lkcw9dVpoWpFyj584rWD7sK4CY12qLJIYyfUlC7dPe1++g5Tsa6r6fgiHF+iiBUbfvfLBp+9vrYws1D0nAemyz844fWO9HzxLZvfeRk0xw8tTM37RXd52Rk/BhMLzmHs+tZTePN40ejChtHhq172krHDR69/w+vHxo7MGveBSX7+BjpRkXvG+FXbla2bUplcR6xlBXbzlpGfPlBZDvWRBTxTp4KjIqG7jhryHFGal7lQ5EIBhNFGwdCGdT+6v9qK4uWEfN0BndPBcZZE+j/Z30rn6AQBWoHs2VrYWDK16YbSaIUqc/DQovv5uzgSU/Acj4BFyh7GGwIksG2dY00VUUJrX7StduWF/UUPWtVjJw4saqJi0TtxQhpVxq7S5+6VJ6oSBdG1L78iDFunTp7s6emxlr1CAYkue9YFt9/94DeesMsBBMDTIa1z1OSk3bEdFWFtYfmCs+G8Lf59R4MeX7GAZdEEVet86ldWE//5+e5Qry13sdIc1OubRqKdG/z7DgdlX1lZsWiUH4ePl6XWnH9sl62pcRIay1vXuS43LVtF1GxA0ILTdTSoe4uOhmT80TJaC55DiqQyU1GuH483BkFUmzozdeLU0vxy0ddaO2PHMai6e87tvmXGeXja/tHrX3X+OduYrVaOMIgFRLDWMiMqXfbotmN450nQnvvlAzAX6bBBzSY6Lhk2vjTO2+SHRgTQcoyXg0bo8ZUFZ7qBUUBBSwjJMGvb3DzgG9MBoKFQMpYgBIxZwhMP3K6x0ZaWc2nGKQAARZcgCmL1a7XIWlxXBARgjtcL410HCY29YGOpXFQHDi6FLe11F8RaRCStXFd7vlOr6icfl6U5dd9C4fqb4KsPqr5ub93QCJLK1FwRkcp2e0ApnGlJ3aCiBIlnA/W6SlJhE472u+2QQsm8CgugyFARrIUgICIEATAt3yXpzIbboH6CjLUHJGntNnxc5GXDpyAA2AgtMyNwXPQ1WD+ykI5EpyA/IQQR7xrR20b8X5+UR++dC6JuQAcRRahWV2NjMHbU7NikJwvFD90V3XE0uublV4cmWq5WwiAMgiCMolar1QpazWbLsm22AmstABKBJjQM6zwe9CRkiKJ0cBdFE2EywotJaZk2Y/bPQYOddEVJ2HIzsJ1JUDpVG8/zEub8k+jcAnJ+L1iwA8IFpWBy0TQtIQGDdHlwpEL7ZrHgkBXOL0dZAUbz1hf0vO0rlV8e4asbtYApYiMAmtmwHthQnHHdf3koGBodvODsbc965jMPHzq0ZeP6XTu3bdy4GRHERoPrBs4/b8/WjRvP27O7q1yCGOwAdBRMtNR0qLvRENlkZJD0XCVMpqCRM1fLAgVH7Zvhqzbwrm3IIogYWJpeCuOuVHu6MN3p61iU7BxeyKaBVq7oxPsOnkNjs9F0zR9ydMSgPbu+W3dpno/EVyhpe0kEfE8/eLT6v1/b99N7Cp95MDpZdZ67ji49xx3uh/0n9b/ez08+quabPF3Bf/ry/yp3dTebwcc+8hERu+ecPZYZEF/04isE5KK9eyvL1be+/W0Tk+O33XG7Is3CDuJ0i342Bu/Yia6Hwqy1Csl9/NSiVtQZsBERAsN9Dq/vZu2JsHgap+r68FTTdYmlvdIqK5ocssZ0R4IGCAuqVSteAI7GM8vRvjHvDTuchVrkenrLgH3PHvjK4WgxdCn3mQUHnzodHZkxX/2j4ru+tnjjQfiOq160oAcL9r6TdGxZuZo0YamA5e7ev/n83/b29l33+tdXaxWkdG4dkFlKxcIPvn/T9NzCdde9Jk3oBRECI0UHCy4WCmAMl7pKYwveIydavqdYcq07QCs4VAjevVs29jO5GIbc0+X9+xhNLoQ9RZezhmInJBbPemaOWRW712VuR5LZBklnQCnvlKzAQg1eeb4C00Qk7cEQ4HKg75uGkoskSJR0USpNdhW95mL9vIH5S7b6HMrhyejILMw0dclXLiERWmvO3XPO9u07Nm3aICyWDVtrjTWGbWTZ2CgKu3t7ztq6tdWoP/zQw4RIAi0jzxmyr9liekt2YB1GYTiyZf3X9sFPH652FbUIKKR4oUopqgR83Vl87Vlh74h1lJAwF/o+dgufWRJXU7pgkQ0i5AsJalcb/et3p+hqfpVHVnb1BQix0rSfvFK9/9n12WqgHTINfecT+hP78GRDIZEAOAqLDjCDC9HtH9283o5h0KrX/INPWavcjz6oDtd0QRMDCLNWqlgsWxstLy+HYVjwC0QU99HjLpBfLCqlW0HLRGGsQkrsZy+RLW5jYIMMDVqlNa/ffcVfTY4vgeegADZbHFlBAgHZVLCffJ69fE+kfROEPNTjffnh3o/9POouKMudboQE2rhg2s/GGA9auY8nGO8/44pOB7BIyVef/7XZ0V/8/Z12thqhxy++SLaN6l+dtOMNGurCw7PqlsOq4NJcDf/2l5Ub3rzp1GMHtSLPAzDRcIGerKRLjYiWeWFxvren9/o3Xrdj59YnD401m4HjOM1mc3z81OC6wYOPH5yamXFcTSIAYgR7XCgqUa709WIYmA0b1n/6jvqhqXCgy7cioTGv2AO7B3mqKpu7zAu2wLZ11oIxEa/rcW4+UvrcbUHJc1g64NO0544pUh1nNsmins71BbM9UF7RYktWlgEVcSjqPT828y8pvv78EDhoRtGODeH5WwgQymX6j8NdP3/KWoDeLuf79y6//jldzxvoXlyujoz4R8dwsi5axefBAEhECNDd3f0Hr3vNC5570c2337OwsFQslqrV6kP7H9m6dcvkxOTU9JQCiZsGmmgp4DM1e94oKG1d3z1ULd9w+3R30WMWRGDmP362++KzK/WqBZamYctQdlCo8M393sdv4wi0i8L5/hYlO/G5vfJ02I4FEHXnhEJW0GLnLF+2ZAyughY7H/i5ufkp540XqQtHpLdgKxFXAtx/pPAPdzM5FC9MRUx/d8v87719UC0veyXxPdvrKluPR4BTugjCyEa/u+ee5fm5ex54pBW0Yps6dXrSBK1Go56GmHg7QAoK+j1wiiJsuwcH/v7O1pllXtejjRUE0Ep//NZwtupdvN52uQaBlgJ67BR9+zF1+xH0tHZJWOIRdsxtI0I7gcrQxaQ/DTiwYdcqbhVJoOyn4XGJK5BqIApkQ7eMlgFRpqswvkyisOBkyadEkb35z0cvcI4uVmTypLpz3Pv7g66QaidfpIRhZGjd4EC/MbbWrDNbE7EAFlxnYnICkGKokxAaBq5cz+/Y0di+zZZKIQ1vuebL4VOTUcGJpyURAJqGQeyWbhgqC4tM1nCqSlaw7BEKJsZF/xlbTEawISII7WWWjjotXbrHtRqy8doHd3soQNMNmaiiCGiFvi8Iklk4IdYDuPVA65nP86la05p293KXw4tG6Xi9CogAgzDYtHHTF7/w+Ua9dte+B0rl4hMHD7Pg+Nixo2PHC76fa3vaHV3c5Qoo9F3nwDQcmw5dnWQ08UkXHAR0xutyosoA6Cgo+oACbIHbE/IET0Oqk1OIhCGDsjm7dMUOnobWBTsZRsAKsIiDUHKg5IKnRCQ27/ZUv1J0eKrVMgoRXQVjy6oSosK4BZUMmbiee/fv7vn2d79fLJfZ2nq13mg0Kkvzv/r1na7nA3C61CYAeKRCgoTE2qHTC9BsscIOgo4YlnYVlFwsueAoEIvWYrbvLggomaxwNeHLCpuhHLsFMKdaIwDcWaMlj0C2vCbx9JkgJzt0kls2aq8nOgAQGWZg1neeoZpN1u5SEg8BEMfR3/rmd6amp87aurXRbGmi+++5x5hQxcshggDIIo7CB2fhdF0pRmOtK1YRZMwA7TanAEB6VrndpWSRCiVp8iRnmM3/xmwDK2t3SvFWzt0GAqRsYx5zO8Ert1KxYxUnSdwFCAEIFAmLXLQBHQlMqKaW6VhdPB0HUQZOWv0i4HruxOmpf/qnfw2brZMnTx06dGh8csr3HElmAuOVS3QAl0I6sEBRSwch7+gLhrq1FaBkVzKle6A2MAgJmUTb74iIxF3+jv15ybH3xFpCyVItdEx65jhaMNuObAP+eeEiriB6SeazGIAFFOJcze4cwJfvCJoRh3X9+BydbpGrcvM4qVytNeVy4d9/9NMf3vQjAfQ1OeVSNqCb3w5khP3zdPWi0mW1pbv+yvO7/u5XYV9ZxyqmqZMwJ6PWWDHGHF8RZXhOvP6HudyP0sneDshV8mfd0V6Ld9JR/itaKBSAgmuL2grb8wb5My/lXYP1Vk0fGne/fJDmIh3vAyQISVIbAwIYkNE/fsdfvff1r37tlQe2nbe8f3/c41tRSmvCUzUZcHDvAJIXXDQCgYFTC0YTlz0JOL9Xm7lXzlbW286G1qS9am+wZTBOPOEY66VdxQSUW2sGkP+KWUyRNFryqnPVh16om61ofSnyIFxYUA8e8z6/n56q6aLTOQqXdCsRkCQycMGFv3/tZRqiz8jDbOxa7F0AwED0j08CoPsH5+LAYPT5q/VfXO4wOvvG1ft+1iLUeWNZc+9klbwgXR1IrQ8k2+DViISYtuvTOdgcUduKhj3mKtuVCTuzFFz85ZPGCe1Lt9KEo6aWi/tOyW2naT5URQ3MKzYbs2F+RLZhZWHO1DVzc2YGogBcfwWdSGwaCsUg/f3jfPdp9aLNtGcEHIf3TwffO4gsWqUbXCtAm3jRExE6l31iZD7LEtPBaWx3enTKqJXNzcRSzKCSbC1YMkqdLPWMERIWzvPVNMT52uPqu49zwVWBQEvQU1DQyJwDuaGToooQmJEj0L4VQbBoGHwCtisowBCBRQhBabpnHu+dlSKJEa5a5TnKU21mMSDoGCCT/GpjOumxkghh9cam6DxIn46VtSlCcoPjmI4XJRvUiASCIDYj8EgQJpYeDxlUAEhKuhCZ0/Kng02uMze3LK2qAVcQuNVAawE46VlJSo+RLa4JiEhJoTgUo+99HrMIc5z/StaxSmYy48qcEsIjyfYvM14byZj7Vm4maFhNs5aIpr2Bl84Pp4tAkhE6ZVwJ7Z0zSZlNVIJ7Mgt29nkhG8zJj79JrcZAFshWK5CMBEqeu24la2XOX1pOl5ezgYKV02A55jrhdJNy5bI+rpqT0qtY7bCDHSf7b2JvqeFJSsiEnYSX8eo55r1GR42TH7jNtD1+zFSqUZwlLC22W3mYLLQjYgcXYsLDwTlyidVElinRDXU0+xK2AgTkrIeBsBaP3EpMOm0ntnn+EuPC9j5prtsv+Y+OzyILn+lSbtKNSx1h5pkFEITBRkZ7PiARAjQaESgEkWolUTdSJghIO0htO86ZczKuCitJ7PKLubk57/g6BCCmHmrzJGBKjCPZnUt52lDnK9j8wlDnXg9wzCYBOQa/NjCAbcoHbDNFtt1wQr3V7j8hojBTueyPDtQOH3HLJTYmmJ8LgB2RaHae2dogCOuN7rN3BwvzprJMWnfqo8jqeaen5XiEPDVRUnQR5Qg3pKNtkdt91lls69QxzC2yCjOXenpd18+wJgQGpIxNTtoBO+XySldngAgQkBTHtFtEolX8C5AaecWVEYdTP/+VboU0ujGIQhbpHVkve/Ya3x265kUFt3jmJ78QMWAYLItYYQY2wCIsCCIsCbVOVhDFE7iYLk9jm1YzSSkIglZQqyxq0illnnRy6rT1UadaQ+2F55QATQARkS139Qx2DwyKMGWSoLTC5pzGZOiWCAgYRNBESEAKlIuOFqVAK9QOui5oRKSF+x/b+I7rdr3qqulf3DXDyJFpRMYb2brpul2j115+emJ28oZvd521DSxLFNkoAmPAWjCGjQVrgBk4AubEO3K84IUdjMHYZpzLuHv8EiBSrbpEiAlhUIoJxoEmS3VUsWudrCS1pRhsQyJrTbmrp3dgmK3BuCGSrVyxxP8XEWHOUlFgEeYEFkKKt1mAEEkJkRCiItEKiYgcV+nlRw/vuuisN1+zu9Jd2FTua7Siej+/6xUXnBqfe/Qff+BatMZA0MIwhCCQIKSwBWEAQYtaAYaBRIGEAYYRRCGGIUQhRAFEAZgQTIgmlCDAKIAoRBNCFEoUgomUMWW/YMJW2Kopx02a7dJB+5bbF8MVHKkYXxRb8YtdA+tGBHgFfxCsIlXLaAsQEVmYQEghaiASpclRqB1wHFCKUViEtEe+T11lp7fHbBp8zbXnXT9cNOGQYXKdqe/MVH5x5zguLIQiYWisZWsMG7HWMkccWRsZiaywWGvRMjEksVsk7i9QjK0yACfqwSDE6dSKAIgYgcrhA87E4VK5zNZmqIjkSXwHR8+WJMHlXDgja9n1i4PDo+2W7CohCgm28+M2NQEiMJEQEWlBEqXIUeA46Ljo+2rLRnfLRmfDqD86uHmde3ZfeJYPg5Fc4o2WnWEAXg4XDoShVywCoBWMRAwmZKUiwGJBWIQhxq8sIzNJ3ImQbCgKxEoyThF3qFGEiTNuR2vZoKhywF/4yF//8tZ7yl1dlhnXmLRfg6UTrWXH9QaHRuLso51crh61orUg6zZ+lG4JU8p4wcyLy0ZrDgJbXT4zUwi7odLj7xzpfYYbp0HAEh5vhNWFEAhEKAQOxRrAiIGZmdkKW4n/FWYBZkzAMRERZABGsJySprIIiAWJwT1JXwmCDI7j0bVvdQ7O2NlT6PggZsU0vV7Ndy0sSjv9QyNAxNyWjuSjJwrK2uyw6QpsDFWJtB8AEJHIyOKyqdTgxGSTqOrqk+TsG+3/4HtfOKYiaJwkJOvaFlW+8N179MyiATFRxJYxMiaKOIzERGCtWMuhkdhnW6Y0eZFcOt8Oz5DJKd+2QEBgtq7W6/t6F5ZnjY3acGd2NamJSVbOklKDwxu160ginRXk8ClTUwZBp4m1EFCm5SKsFColRKBcchzQGrRC7aKryXHQ0ex6GtEiXvD+N5w/aG/fN/7Ki/u1yPcemLv6eZsfn9cP/sN3HGZmgVaINpLISBiKichYMZajCG0EzMKWxMZWJJ2sxxl7V8YoBRnxVOp4hZm1NsbMnhlnjmJEMgtjqtg1mBIbJWLt7R9yXZetFYjjEYOwWBEWYcuW09+Y0xDGwgJWOP4fi42jGEMC7ts0tFmwDDayNoIowjCMWsHgVZdHAvf+22+mf/d4394t05XWwzf+5tATZ3Cw3xkaXDrwFEQhh4GJQhtFbCK2kTWRNYattWxtcmpsRayIBbACBsEiMoAFMIIsYAVs/GfSbgDDYAWsiEW0bAlRa7fVbECSV2PeB0kyP04gIPOzZ2L+iZROCDMAVpABVPZ9CJLO9QsmPAwi8V6XdHBzSscKJCb7wIqjsDgyGgRLk3fe5XuFoFK5/9JdIHb8B//P6+t94p++OPrc59SOjwVzC8rRHDO6AAIyCsTb4+0yOlMJQcgjlYA56Fli7chm5iQ/Gc5CpBDawGE6Boz5vqE4yi329ohYzHEHdSywSp5kei2YLiOuyycGko0FxJgVJ1dhTOPhR4eGRkCpUKB1choQe3v7vP6+HpHw4FMF3y+uG0JoU721ORtTFq08FWBKHYp5vghMkn7JYTudZXaMNyiqV5ZNYJEQFApYkHyxiigiSjtdvb2pc8kjG+1aL6vGkioL2llqXmkwj9KmxLwIKXkbMyYdEWJmFGC3YA6fQMG+DRvJ88Qy9gxkUGd7eiD1uhn+mWs5rbGP0lnht+mUck+k47xEQa1uIIBVBEtp/pI5uozFNU62Er71rADJmBqSBrdkFXr6jKSdpjWyymQQLPmiE2aOQydozROTAIiOBrYgIDbhhEnhzPYSRTZqmmYhIPH+uSRNk4RuNF1Wyu+DC0h7VCHDCNvEbgDU/k6Vdus5Dk4mCObOTK71PR658WHMyL9S+sK8jWFGEJkCCB04R8qG1WakkQ7Kx5RCXaSTgTgxXUzJA1OsJ2uHdYavmPMkZVlNtVwgD9gLZJxJSdvMhAEgCgumVAOdBEuAIhK2GqlAsU24lN3HbNUXU6Vvc8e396KzW5aADJJfAskIqlGyi8wJMSGOXwO+ysPh2WEk/00IGbF25haSR1Kh5mEYEUohesq+7aKzXdrBaZ9RByrJD0t3Toqk2rziaxY6p447lEJQcDVRb2wy1G7549N/XUueZz7xzpRqqHT0SVagZdnido7CDlb2bNLuIq764pI2VWk2lBjX4NRBjCeSew3E30WR2zSntovv/GqQNRuNaZeB8iaV/3YFxBWgs6RUANl3eCSkNZmKZd/ctJZwZRWQKqsAVoFVlVTGMqVTz5BHERMApYOZK31NymWdmwvAPIkKrGDfzXHHJZ5cOggKOpota2y3t2/+qtnkdIFJco2znDIRtDlwpKN5A5InLBPoQIM7v/cGdQonxTcMs7oJ8+4kTbIzZcpmGQA4DW/t1FASTiyEPFaZtN9y3gWzdKT97R3YMcQOT9NfhXZamFt8z7NpopAkDjDHwpw5/YwuCbIZ12Qps51hCQLA/we+jyikQsovxgAAAABJRU5ErkJggg==" alt="OctoLaserGRBL"><h1>OctoLaserGRBL</h1></div>
+<div class="tabs">
+  <button class="tabbtn active" data-tab="home">🏠 Home</button>
+  <button class="tabbtn" data-tab="cfg">⚙️ Konfiguracja GRBL</button>
+  <button class="tabbtn" data-tab="espcfg">🌐 Konfiguracja ESP</button>
+  <button class="tabbtn" data-tab="info">ℹ️ Info</button>
+  <button class="tabbtn" data-tab="update">⬆️ Update</button>
+</div>
+
+<main>
+<div class="tabpanel active" id="tab-home">
+  <div class="card" style="grid-row:1 / span 2;display:flex;flex-direction:column;">
+    <h2>Jog</h2>
+    <div class="steps" id="steps"></div>
+    <div class="jog">
+      <span></span><button data-jog="Y1">▲ Y</button><span></span>
+      <button data-jog="X-1">◀ X</button><button id="home">⌂</button><button data-jog="X1">X ▶</button>
+      <span></span><button data-jog="Y-1">▼ Y</button><span></span>
+    </div>
+    <div class="zrow">
+      <button id="unlock">🔓 Unlock ($X)</button>
+      <button id="setHome" title="Ustaw bieżącą pozycję jako zero (G92 X0 Y0)">📍 SET HOME</button>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:10px;">
+      <label>Feed (mm/min):</label>
+      <input id="feed" type="number" value="1000" style="width:80px">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Laser</h2>
+    <div class="row">
+      <label>Moc S:</label>
+      <input id="spower" type="range" min="0" max="1000" value="1000">
+      <span id="spowerVal">1000</span>
+    </div>
+    <div class="row">
+      <button id="laserOn">🔴 M4 (laser ON, dynamic)</button>
+      <button id="laserOff">⬛ M5 (OFF)</button>
+      <button id="testMove" title="Wykonuje bezpieczny testowy ruch: G91, M4 S&lt;moc&gt;, G1 X+8mm, potem M5 i powrót X-8mm. Obserwuj fizycznie diodę na płycie / moduł lasera.">🧪 Test</button>
+    </div>
+  </div>
+
+  <div class="card" style="grid-column:2;">
+    <h2>Pliki karty SD (.nc)</h2>
+    <div class="cfgbar">
+      <span id="sdPath" class="pos" style="font-size:13px;">/</span>
+      <button id="sdRefresh" title="Odśwież listę plików">🔄</button>
+      <button id="sdUploadBtn" title="Wgraj plik .nc na kartę">📤</button>
+      <input type="file" id="sdUploadFile" accept=".nc" style="display:none">
+      <span id="sdStatus" class="warn"></span>
+    </div>
+    <table class="cfg" id="sdTable" style="display:block;max-height:140px;overflow-y:auto;">
+      <thead style="display:table;width:100%;table-layout:fixed;"><tr><th>Nazwa</th><th>Rozmiar</th><th></th></tr></thead>
+      <tbody id="sdBody" style="display:table;width:100%;table-layout:fixed;"><tr><td colspan="3" class="desc">Kliknij "Odśwież"</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card full">
+    <h2>Konsola</h2>
+    <div id="console"></div>
+    <div class="row">
+      <input id="cmdline" placeholder="Wpisz komendę GRBL i Enter (np. $$, ?, M3 S500)" style="flex:1;">
+      <button id="sendCmd">▶️ Wyślij</button>
+      <button id="clearConsole">🧹 Wyczyść konsolę</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabpanel" id="tab-cfg">
+  <div class="card full">
+    <h2>Konfiguracja GRBL ($$)</h2>
+    <div class="cfgbar">
+      <button id="cfgLoad">📥 Wczytaj</button>
+      <button id="cfgSaveAll">💾 Zapisz</button>
+      <button id="cfgImportBtn">📂 Import</button>
+      <button id="cfgExport">⬇️ Export</button>
+      <input type="file" id="cfgImportFile" accept=".nc" style="display:none">
+      <span id="cfgStatus" class="warn"></span>
+    </div>
+    <table class="cfg" id="cfgTable">
+      <thead><tr><th>$</th><th>Opis</th><th>Wartość</th></tr></thead>
+      <tbody id="cfgBody"><tr><td colspan="3" class="desc">Kliknij "Wczytaj z urządzenia"</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="tabpanel" id="tab-espcfg">
+  <div class="card full">
+    <h2>Konfiguracja ESP3D ([ESP400])</h2>
+    <div class="cfgbar">
+      <button id="espCfgLoad">📥 Wczytaj</button>
+      <button id="espCfgSaveAll">💾 Zapisz</button>
+      <span id="espCfgStatus" class="warn"></span>
+    </div>
+    <table class="cfg" id="espCfgTable">
+      <thead><tr><th>Etykieta</th><th>Wartość</th></tr></thead>
+      <tbody id="espCfgBody"><tr><td colspan="2" class="desc">Kliknij "Wczytaj"</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="tabpanel" id="tab-info">
+  <div class="card full">
+    <h2>Informacje o urządzeniu</h2>
+    <div id="infoOutput" class="pos">Wczytywanie...</div>
+  </div>
+</div>
+
+<div class="tabpanel" id="tab-update">
+  <div class="card full">
+    <h2>Update WebGui</h2>
+    <p class="warn" style="margin-bottom:12px;">Wgraj nowy plik WebGui (.gz) jako <code>index.html.gz</code> na urządzeniu —
+    zastąpi aktualne WebUI.</p>
+    <div class="row">
+      <button id="updUploadBtn">⬆️ Update</button>
+      <input type="file" id="updUploadFile" accept=".gz" style="display:none">
+      <button id="updRestart" title="Wysyła [ESP444]RESTART">🔁 Restart</button>
+    </div>
+    <div id="updStatus" class="warn"></div>
+  </div>
+
+  <div class="card full">
+    <h2>Pliki na karcie SD</h2>
+    <div class="cfgbar">
+      <span id="updSdPath" class="pos" style="font-size:13px;">/</span>
+      <button id="updSdRefresh" title="Wczytaj listę plików">📥 Wczytaj</button>
+      <span id="updSdStatus" class="warn"></span>
+    </div>
+    <table class="cfg" id="updSdTable" style="display:block;max-height:200px;overflow-y:auto;">
+      <thead style="display:table;width:100%;table-layout:fixed;"><tr><th>Nazwa</th><th>Rozmiar</th><th></th></tr></thead>
+      <tbody id="updSdBody" style="display:table;width:100%;table-layout:fixed;"><tr><td colspan="3" class="desc">Kliknij "Odśwież"</td></tr></tbody>
+    </table>
+  </div>
+</div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+
+// --- Styled confirm modal (replaces native confirm()) ---
+function showConfirm(message) {
+  return new Promise(resolve => {
+    const overlay = $('#modalOverlay');
+    $('#modalMsg').textContent = message;
+    overlay.classList.add('show');
+    function cleanup(result) {
+      overlay.classList.remove('show');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      overlay.removeEventListener('click', onOverlay);
+      resolve(result);
+    }
+    const okBtn = $('#modalOk'), cancelBtn = $('#modalCancel');
+    function onOk() { cleanup(true); }
+    function onCancel() { cleanup(false); }
+    function onOverlay(e) { if (e.target === overlay) cleanup(false); }
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    overlay.addEventListener('click', onOverlay);
+  });
+}
+
+// --- Tabs ---
+document.querySelectorAll('.tabbtn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tabbtn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tabpanel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('#tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'info') loadInfo();
+  };
+});
+
+const consoleEl = $('#console');
+function log(line, cls) {
+  const d = document.createElement('div');
+  if (cls) d.style.color = cls;
+  d.textContent = line;
+  consoleEl.appendChild(d);
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+
+// Ten plik jest serwowany PRZEZ samo urządzenie (ESP3D) - bez proxy.
+// Komendy [ESPxxx] (bracket) dostają odpowiedź wprost w ciele HTTP.
+// Zwykłe komendy GRBL ($$, ?, G1, M3...) NIE wracają w HTTP (pusta
+// odpowiedź) - firmware streamuje prawdziwą odpowiedź asynchronicznie
+// przez WebSocket (port 81). Dlatego dla komend bez "[" czekamy na nią
+// tam (patrz pendingCmd niżej, obsługiwane w connectWs/ws.onmessage).
+let pendingCmd = null; // {append(chunk)} - aktywny odbiorca odpowiedzi WS
+async function sendCommand(cmd, showInConsole=true) {
+  if (showInConsole) log('> ' + cmd, '#74c0fc');
+  const isBracket = cmd.trim().startsWith('[');
+  try {
+    const url = `/command?plain=${encodeURIComponent(cmd)}`;
+    const r = await fetch(url);
+    const text = await r.text();
+    if (isBracket) {
+      if (showInConsole && text.trim()) log(text.trim());
+      return text;
+    }
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      if (showInConsole) log('Błąd: WebSocket nie połączony (potrzebny do odpowiedzi GRBL)', '#e03131');
+      return text;
+    }
+    const resp = await new Promise((resolve) => {
+      let buffer = '';
+      const timer = setTimeout(() => { pendingCmd = null; resolve(buffer); }, 4000);
+      pendingCmd = {
+        append(chunk) {
+          buffer += chunk;
+          if (/\bok\b\s*$/.test(buffer) || /error:/i.test(buffer) || /ALARM:/i.test(buffer)) {
+            clearTimeout(timer);
+            pendingCmd = null;
+            resolve(buffer);
+          }
+        }
+      };
+    });
+    if (showInConsole && resp.trim()) log(resp.trim());
+    return resp;
+  } catch (e) {
+    log('Błąd: ' + e, '#e03131');
+    return '';
+  }
+}
+
+// --- Jog ---
+let stepSize = 1;
+const steps = [0.1, 1, 10, 100];
+const stepsWrap = $('#steps');
+steps.forEach(s => {
+  const b = document.createElement('button');
+  b.textContent = s;
+  if (s === stepSize) b.classList.add('active');
+  b.onclick = () => {
+    stepSize = s;
+    [...stepsWrap.children].forEach(c => c.classList.remove('active'));
+    b.classList.add('active');
+  };
+  stepsWrap.appendChild(b);
+});
+
+document.querySelectorAll('[data-jog]').forEach(btn => {
+  btn.onclick = () => {
+    const axis = btn.dataset.jog[0];
+    const sign = btn.dataset.jog.slice(1) === '1' ? '' : '-';
+    const dist = stepSize;
+    const feed = $('#feed').value || 1000;
+    sendCommand(`$J=G91 ${axis}${sign}${dist} F${feed}`);
+  };
+});
+
+$('#home').onclick = () => sendCommand('$H');
+$('#unlock').onclick = () => sendCommand('$X');
+$('#setHome').onclick = async () => {
+  const ok = await showConfirm('Ustawić bieżącą pozycję jako zero (G92 X0 Y0)?');
+  if (!ok) return;
+  sendCommand('G92 X0 Y0');
+};
+
+// --- Laser ---
+const spower = $('#spower');
+function updateSliderFill(el) {
+  const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.setProperty('--fill', pct + '%');
+}
+spower.oninput = () => { $('#spowerVal').textContent = spower.value; updateSliderFill(spower); };
+updateSliderFill(spower);
+$('#laserOn').onclick = () => sendCommand(`M4 S${spower.value}`);
+$('#laserOff').onclick = () => sendCommand('M5');
+$('#testMove').onclick = async () => {
+  await sendCommand('G91');
+  await sendCommand(`M4 S${spower.value}`);
+  await sendCommand(`G1 X8 F150`);
+  setTimeout(async () => {
+    await sendCommand('M5');
+    await sendCommand('G1 X-8 F300');
+  }, 4000);
+};
+
+// --- Info ---
+async function loadInfo() {
+  const out = $('#infoOutput');
+  out.textContent = 'Pobieranie...';
+  const info = await sendCommand('[ESP420]', false);
+  const build = await sendCommand('[ESP800]', false);
+  const combined = (info.trim() + '\n\n' + build.trim()).trim();
+  out.textContent = combined.replace(/#/g, '\n#').replace(/\n{2,}#/g, '\n\n#').trim() || 'Brak odpowiedzi z urządzenia';
+}
+$('#clearConsole').onclick = () => consoleEl.innerHTML = '';
+$('#sendCmd').onclick = () => {
+  const cmdline = $('#cmdline');
+  if (cmdline.value.trim()) {
+    sendCommand(cmdline.value.trim());
+    cmdline.value = '';
+  }
+};
+
+// --- Konfiguracja GRBL ($$) edytowalna tabela ---
+const GRBL_DESC = {
+  0:'Puls kroku (µs)', 1:'Zwłoka wyłączenia silników (ms)', 2:'Maska inwersji kierunku kroku',
+  3:'Maska inwersji kierunku osi', 4:'Inwersja enable silników', 5:'Inwersja pinów limitów',
+  6:'Inwersja pinu probe', 10:'Maska raportu statusu', 11:'Odchylenie narożnika (mm)',
+  12:'Tolerancja łuku (mm)', 13:'Raport w calach', 20:'Soft limits', 21:'Hard limits',
+  22:'Cykl homingu', 23:'Maska inwersji kierunku homingu', 24:'Prędkość homingu - feed (mm/min)',
+  25:'Prędkość homingu - seek (mm/min)', 26:'Debounce homingu (ms)', 27:'Pull-off homingu (mm)',
+  28:'Parametr G73 / retract (mm)', 30:'Max moc lasera/spindle (S)', 31:'Min moc lasera/spindle (S)',
+  32:'Laser mode (1=ON)', 38:'Parametr dodatkowy fw', 40:'Override limitów miękkich',
+  50:'PWM / parametr lasera (fw-specific)',
+  100:'Kroki/mm X', 101:'Kroki/mm Y', 102:'Kroki/mm Z',
+  103:'Kroki/mm A (rezerwa)', 104:'Kroki/mm B (rezerwa)', 105:'Kroki/mm C (rezerwa)',
+  110:'Max prędkość X (mm/min)', 111:'Max prędkość Y (mm/min)', 112:'Max prędkość Z (mm/min)',
+  113:'Max prędkość A (rezerwa)', 114:'Max prędkość B (rezerwa)', 115:'Max prędkość C (rezerwa)',
+  120:'Max przyspieszenie X (mm/s²)', 121:'Max przyspieszenie Y (mm/s²)', 122:'Max przyspieszenie Z (mm/s²)',
+  123:'Max przyspieszenie A (rezerwa)', 124:'Max przyspieszenie B (rezerwa)', 125:'Max przyspieszenie C (rezerwa)',
+  130:'Zakres roboczy X (mm)', 131:'Zakres roboczy Y (mm)', 132:'Zakres roboczy Z (mm)',
+  133:'Zakres roboczy A (rezerwa)', 134:'Zakres roboczy B (rezerwa)', 135:'Zakres roboczy C (rezerwa)',
+};
+
+let cfgOriginal = {}; // key -> original value as string, for change tracking
+const cfgBody = $('#cfgBody');
+const cfgStatus = $('#cfgStatus');
+
+function renderCfgTable(settings) {
+  cfgOriginal = {...settings};
+  const keys = Object.keys(settings).map(Number).sort((a,b) => a-b);
+  cfgBody.innerHTML = '';
+  keys.forEach(k => {
+    const tr = document.createElement('tr');
+    tr.dataset.key = k;
+    const desc = GRBL_DESC[k] || 'Parametr $' + k;
+    tr.innerHTML = `<td class="key">$${k}</td><td class="desc">${desc}</td>` +
+      `<td><input type="text" value="${settings[k]}" data-key="${k}"></td>`;
+    cfgBody.appendChild(tr);
+  });
+  cfgBody.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const k = inp.dataset.key;
+      const tr = inp.closest('tr');
+      tr.classList.toggle('changed', String(cfgOriginal[k]) !== inp.value.trim());
+    });
+  });
+}
+
+function parseDollarDollar(text) {
+  const out = {};
+  text.split(/\r?\n/).forEach(line => {
+    const m = line.match(/^\$(\d+)=([\d.\-]+)/);
+    if (m) out[Number(m[1])] = m[2];
+  });
+  return out;
+}
+
+$('#cfgLoad').onclick = async () => {
+  cfgStatus.textContent = 'Wczytywanie...';
+  const text = await sendCommand('$$', false);
+  const settings = parseDollarDollar(text);
+  if (Object.keys(settings).length === 0) {
+    cfgStatus.textContent = 'Nie udało się wczytać ($$ nie zwróciło danych)';
+    return;
+  }
+  renderCfgTable(settings);
+  cfgStatus.textContent = `Wczytano ${Object.keys(settings).length} parametrów`;
+};
+
+$('#cfgSaveAll').onclick = async () => {
+  const rows = [...cfgBody.querySelectorAll('tr.changed')];
+  if (rows.length === 0) { cfgStatus.textContent = 'Brak zmian do zapisania'; return; }
+  cfgStatus.textContent = `Zapisuję ${rows.length} zmienionych...`;
+  for (const tr of rows) {
+    const k = tr.dataset.key;
+    const val = tr.querySelector('input').value.trim();
+    await sendCommand(`$${k}=${val}`);
+    tr.classList.remove('changed');
+    cfgOriginal[k] = val;
+  }
+  cfgStatus.textContent = `Zapisano ${rows.length} parametrów. Zweryfikuj przyciskiem "Wczytaj z urządzenia".`;
+};
+
+// --- Import z pliku .nc ---
+$('#cfgImportBtn').onclick = () => $('#cfgImportFile').click();
+$('#cfgImportFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const settings = parseDollarDollar(text);
+  if (Object.keys(settings).length === 0) {
+    cfgStatus.textContent = `Plik "${file.name}" nie zawiera rozpoznanych linii $N=wartość`;
+    return;
+  }
+  renderCfgTable(settings);
+  cfgOriginal = {};
+  cfgBody.querySelectorAll('tr').forEach(tr => tr.classList.add('changed'));
+  cfgStatus.textContent = `Zaimportowano ${Object.keys(settings).length} parametrów z "${file.name}" (jeszcze NIE zapisano na urządzeniu) — kliknij "Zapisz wszystkie zmienione"`;
+  e.target.value = '';
+});
+
+// --- Eksport do pliku .nc ---
+$('#cfgExport').onclick = () => {
+  const rows = [...cfgBody.querySelectorAll('tr[data-key]')];
+  if (rows.length === 0) { cfgStatus.textContent = 'Brak danych do zapisania — najpierw "Wczytaj z urządzenia"'; return; }
+  const lines = rows
+    .sort((a, b) => Number(a.dataset.key) - Number(b.dataset.key))
+    .map(tr => `$${tr.dataset.key}=${tr.querySelector('input').value.trim()}`);
+  const blob = new Blob([lines.join('\n') + '\n'], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Konfiguracja.nc';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  cfgStatus.textContent = `Zapisano ${lines.length} parametrów do Konfiguracja.nc`;
+};
+
+// --- Konfiguracja ESP3D ([ESP400]/[ESP401]) — wg oficjalnego WebUI ESP3D ---
+let espCfgList = []; // {P,T,V,H,F,min,max,options:[{id,display}]}
+const espCfgBody = $('#espCfgBody');
+const espCfgStatus = $('#espCfgStatus');
+
+function espBuildControl(item) {
+  const isPassword = item.T === 'S' && item.V === '********';
+  if (item.options && item.options.length) {
+    const opts = item.options.map(o =>
+      `<option value="${o.id}" ${o.id === item.V ? 'selected' : ''}>${o.display}</option>`).join('');
+    return `<select data-p="${item.P}">${opts}</select>`;
+  }
+  if (item.T === 'A') {
+    return `<input type="text" value="${item.V}" data-p="${item.P}" placeholder="xxx.xxx.xxx.xxx">`;
+  }
+  if (isPassword) {
+    return `<input type="password" value="" placeholder="(bez zmian)" data-p="${item.P}">`;
+  }
+  // Parametry bajtowe (0-255 typowo) renderujemy jako suwak z liczbą
+  if (item.T === 'B' && Number.isFinite(item.min) && Number.isFinite(item.max) && item.max - item.min <= 1000) {
+    const val = Number(item.V) || 0;
+    return `<div class="espCfgSliderRow">` +
+      `<input type="range" min="${item.min}" max="${item.max}" value="${val}" data-p="${item.P}" class="espCfgSlider">` +
+      `<span class="espCfgSliderVal">${val}</span></div>`;
+  }
+  return `<input type="text" value="${item.V}" data-p="${item.P}">`;
+}
+
+function renderEspCfgTable() {
+  espCfgBody.innerHTML = '';
+  if (!espCfgList.length) {
+    espCfgBody.innerHTML = '<tr><td colspan="2" class="desc">Brak parametrów</td></tr>';
+    return;
+  }
+  espCfgList.forEach(item => {
+    const tr = document.createElement('tr');
+    tr.dataset.p = item.P;
+    tr.dataset.t = item.T;
+    tr.innerHTML = `<td class="desc">${item.H}</td><td>${espBuildControl(item)}</td>`;
+    espCfgBody.appendChild(tr);
+  });
+  espCfgBody.querySelectorAll('.espCfgSlider').forEach(slider => {
+    const valSpan = slider.closest('.espCfgSliderRow').querySelector('.espCfgSliderVal');
+    updateSliderFill(slider);
+    slider.addEventListener('input', () => {
+      valSpan.textContent = slider.value;
+      updateSliderFill(slider);
+      slider.dispatchEvent(new Event('espchange'));
+    });
+  });
+  espCfgBody.querySelectorAll('input,select').forEach(ctrl => {
+    const p = ctrl.dataset.p;
+    const item = espCfgList.find(it => String(it.P) === String(p));
+    const origVal = item.T === 'S' && item.V === '********' ? '' : item.V;
+    const evt = ctrl.classList.contains('espCfgSlider') ? 'espchange' : 'input';
+    ctrl.addEventListener(evt, () => {
+      ctrl.closest('tr').classList.toggle('changed', ctrl.value.trim() !== String(origVal));
+    });
+  });
+}
+
+$('#espCfgLoad').onclick = async () => {
+  espCfgStatus.textContent = 'Wczytywanie...';
+  const text = await sendCommand('[ESP400]', false);
+  try {
+    const data = JSON.parse(text);
+    const eeprom = data.EEPROM || [];
+    if (!eeprom.length) { espCfgStatus.textContent = 'Brak danych w odpowiedzi [ESP400] (brak pola EEPROM)'; return; }
+    const DEFAULT_MIN = {B: -127, S: 0, A: 7, I: 0};
+    const DEFAULT_MAX = {B: 255, S: 255, A: 15, I: 2147483647};
+    espCfgList = eeprom
+      .filter(e => e.T !== undefined && e.V !== undefined && e.P !== undefined && e.H !== undefined)
+      .map(e => {
+        const options = [];
+        if (e.O) {
+          e.O.forEach(o => {
+            for (const k in o) options.push({display: k.trim(), id: String(o[k]).trim()});
+          });
+        }
+        const min = e.M !== undefined ? Number(e.M) : DEFAULT_MIN[e.T];
+        const max = e.S !== undefined ? Number(e.S) : DEFAULT_MAX[e.T];
+        return {P: e.P, T: e.T, V: String(e.V).trim(), H: e.H, F: e.F, options, min, max};
+      });
+    renderEspCfgTable();
+    espCfgStatus.textContent = `Wczytano ${espCfgList.length} parametrów`;
+  } catch (e) {
+    espCfgStatus.textContent = 'Błąd parsowania odpowiedzi [ESP400]: ' + e;
+  }
+};
+
+$('#espCfgSaveAll').onclick = async () => {
+  const rows = [...espCfgBody.querySelectorAll('tr.changed')];
+  if (rows.length === 0) { espCfgStatus.textContent = 'Brak zmian do zapisania'; return; }
+  const ok = await showConfirm(`Zapisać ${rows.length} zmienionych parametrów ESP3D na urządzeniu?`);
+  if (!ok) return;
+  espCfgStatus.textContent = `Zapisuję ${rows.length} zmienionych...`;
+  let saved = 0, failed = 0;
+  for (const tr of rows) {
+    const p = tr.dataset.p;
+    const t = tr.dataset.t;
+    const ctrl = tr.querySelector('input,select');
+    const val = ctrl.value.trim();
+    if (t === 'S' && ctrl.type === 'password' && val === '') { tr.classList.remove('changed'); continue; }
+    const resp = await sendCommand(`[ESP401]P=${p} T=${t} V=${val}`);
+    if (resp && resp.toLowerCase().includes('error')) { failed++; continue; }
+    saved++;
+    tr.classList.remove('changed');
+    const item = espCfgList.find(it => String(it.P) === String(p));
+    if (item) item.V = (t === 'S' && ctrl.type === 'password') ? '********' : val;
+  }
+  espCfgStatus.textContent = `Zapisano ${saved}/${rows.length} parametrów` + (failed ? `, błędów: ${failed}` : '') +
+    '. Część zmian (np. sieciowe) wymaga restartu ESP3D (zakładka Update).';
+};
+
+// --- Pliki karty SD (natywnie, bez proxy - ten sam origin) ---
+let sdPath = '/';
+async function sdList(path) {
+  sdPath = path;
+  $('#sdPath').textContent = path;
+  $('#sdStatus').textContent = 'Wczytywanie...';
+  try {
+    const url = `/upload?path=${encodeURIComponent(path)}`;
+    const r = await fetch(url);
+    const data = await r.json();
+    renderSdTable(data);
+    $('#sdStatus').textContent = `Total: ${data.total}  Used: ${data.used} (${data.occupation}%)`;
+  } catch (e) {
+    $('#sdStatus').textContent = 'Błąd: ' + e;
+  }
+}
+
+function renderSdTable(data) {
+  const body = $('#sdBody');
+  body.innerHTML = '';
+  const isNc = n => /\.nc$/i.test(n);
+  const files = (data.files || []).slice()
+    .filter(f => String(f.size) !== '-1' && isNc(f.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (files.length === 0) {
+    body.innerHTML = '<tr><td colspan="3" class="desc">Brak plików .nc na karcie SD</td></tr>';
+    return;
+  }
+  files.forEach(f => {
+    const tr = document.createElement('tr');
+    const runBtn = `<button data-run="${f.name}" title="Uruchom plik na laserze ([ESP220])">▶️</button>`;
+    tr.innerHTML = `<td>📄 ${f.name}</td><td>${f.size}</td>` +
+      `<td>${runBtn}<button data-del="${f.name}" data-isdir="false" title="Usuń">🗑️</button></td>`;
+    body.appendChild(tr);
+  });
+  body.querySelectorAll('[data-run]').forEach(btn => {
+    btn.onclick = async () => {
+      const fullpath = sdPath.replace(/\/?$/, '/') + btn.dataset.run;
+      const ok = await showConfirm(`Uruchomić "${btn.dataset.run}" na laserze? Maszyna zacznie się ruszać i może włączyć laser.`);
+      if (!ok) return;
+      sendCommand(`[ESP220]${fullpath}`);
+    };
+  });
+  body.querySelectorAll('[data-del]').forEach(btn => {
+    btn.onclick = async () => {
+      const ok = await showConfirm(`Usunąć "${btn.dataset.del}"?`);
+      if (!ok) return;
+      const url = `/upload?path=${encodeURIComponent(sdPath)}&action=delete&filename=${encodeURIComponent(btn.dataset.del)}`;
+      await fetch(url);
+      sdList(sdPath);
+    };
+  });
+}
+
+$('#sdRefresh').onclick = () => sdList(sdPath);
+
+$('#sdUploadBtn').onclick = () => $('#sdUploadFile').click();
+$('#sdUploadFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const fullname = sdPath.replace(/\/?$/, '/') + file.name;
+  const fd = new FormData();
+  fd.append('path', sdPath);
+  fd.append(fullname + 'S', file.size);
+  fd.append('myfile[]', file, fullname);
+  $('#sdStatus').textContent = `Wgrywanie "${file.name}"...`;
+  try {
+    const r = await fetch('/upload', {method: 'POST', body: fd});
+    const text = await r.text();
+    $('#sdStatus').textContent = r.ok ? `Wgrano "${file.name}"` : `Błąd wgrywania: ${text}`;
+  } catch (err) {
+    $('#sdStatus').textContent = 'Błąd: ' + err;
+  }
+  e.target.value = '';
+  sdList(sdPath);
+});
+
+sdList('/');
+
+// --- Pliki na karcie SD w zakładce Update (tylko podglad + pobierz) ---
+let updSdPath = '/';
+async function updSdList(path) {
+  updSdPath = path;
+  $('#updSdPath').textContent = path;
+  $('#updSdStatus').textContent = 'Wczytywanie...';
+  try {
+    const url = `/upload?path=${encodeURIComponent(path)}`;
+    const r = await fetch(url);
+    const data = await r.json();
+    renderUpdSdTable(data);
+    $('#updSdStatus').textContent = `Total: ${data.total}  Used: ${data.used} (${data.occupation}%)`;
+  } catch (e) {
+    $('#updSdStatus').textContent = 'Błąd: ' + e;
+  }
+}
+
+function renderUpdSdTable(data) {
+  const body = $('#updSdBody');
+  body.innerHTML = '';
+  const files = (data.files || []).slice().sort((a, b) => {
+    const aDir = String(a.size) === '-1', bDir = String(b.size) === '-1';
+    if (aDir !== bDir) return aDir ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  if (files.length === 0) {
+    body.innerHTML = '<tr><td colspan="3" class="desc">Pusto</td></tr>';
+    return;
+  }
+  files.forEach(f => {
+    const isDir = String(f.size) === '-1';
+    const tr = document.createElement('tr');
+    const nameCell = isDir
+      ? `<button data-updir="${f.name}" title="Otwórz folder">📁 ${f.name}</button>`
+      : `📄 ${f.name}`;
+    tr.innerHTML = `<td>${nameCell}</td><td>${isDir ? '' : f.size}</td><td></td>`;
+    body.appendChild(tr);
+  });
+  body.querySelectorAll('[data-updir]').forEach(btn => {
+    btn.onclick = () => updSdList(updSdPath.replace(/\/?$/, '/') + btn.dataset.updir + '/');
+  });
+}
+
+$('#updSdRefresh').onclick = () => updSdList(updSdPath);
+updSdList('/');
+
+// --- Update WebGui (ten sam mechanizm co upload pliku .nc, cel: /index.html.gz) ---
+$('#updUploadBtn').onclick = () => $('#updUploadFile').click();
+$('#updUploadFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const ok = await showConfirm(`Zastąpić bieżący panel plikiem "${file.name}"? Po tym trzeba zrobić restart ESP3D, żeby zmiana zadziałała.`);
+  if (!ok) { e.target.value = ''; return; }
+  const fullname = '/index.html.gz';
+  const fd = new FormData();
+  fd.append('path', '/');
+  fd.append(fullname + 'S', file.size);
+  fd.append('myfile[]', file, fullname);
+  $('#updStatus').textContent = `Wgrywanie "${file.name}" jako index.html.gz...`;
+  try {
+    const r = await fetch('/files', {method: 'POST', body: fd});
+    const text = await r.text();
+    $('#updStatus').textContent = r.ok
+      ? `Wgrano. Kliknij "Restart ESP3D" albo zrób power-cycle, żeby zmiana była widoczna.`
+      : `Błąd wgrywania: ${text}`;
+  } catch (err) {
+    $('#updStatus').textContent = 'Błąd: ' + err;
+  }
+  e.target.value = '';
+});
+$('#updRestart').onclick = async () => {
+  const ok = await showConfirm('Zrestartować ESP3D teraz? Panel na chwilę zniknie.');
+  if (!ok) return;
+  await sendCommand('[ESP444]RESTART', false);
+  $('#updStatus').textContent = 'Restart wysłany...';
+};
+
+// --- Manual console ---
+$('#cmdline').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    sendCommand(e.target.value.trim());
+    e.target.value = '';
+  }
+});
+
+// --- Live status via WebSocket (port 81, ten sam host) ---
+let ws = null;
+function connectWs() {
+  if (ws) { try { ws.close(); } catch(e){} }
+  ws = new WebSocket(`ws://${location.hostname}:81/`);
+  ws.onopen = () => log('WS połączono', '#2f9e44');
+  ws.onclose = () => { $('#posHead').textContent = 'WS rozłączony'; };
+  ws.onerror = () => {};
+  ws.onmessage = (ev) => {
+    const handleText = (data) => {
+      const m = data.match(/<(\w+)\|MPos:([-\d.]+),([-\d.]+),([-\d.]+)\|FS:(\d+),(\d+)/);
+      if (m) {
+        const [, state, x, y, z, feed, s] = m;
+        $('#posHead').textContent = `X:${x}  Y:${y}  Z:${z}   F:${feed}  S:${s}`;
+        const badge = $('#statusBadge');
+        badge.textContent = state;
+        badge.className = 'status ' + (state === 'Idle' ? 'idle' : state === 'Alarm' ? 'alarm' : 'run');
+        return;
+      }
+      if (/^(CURRENT_ID|ACTIVE_ID|PING)/.test(data)) return;
+      if (pendingCmd) pendingCmd.append(data);
+    };
+    if (typeof ev.data === 'string') {
+      handleText(ev.data);
+    } else if (ev.data instanceof Blob) {
+      ev.data.text().then(handleText);
+    }
+  };
+}
+connectWs();
+setInterval(() => { if (!ws || ws.readyState === WebSocket.CLOSED) connectWs(); }, 5000);
+</script>
+</body>
+</html>
