@@ -752,7 +752,7 @@ $('#updUploadFile').addEventListener('change', async (e) => {
   const fd = new FormData();
   fd.append('path', '/');
   fd.append(fullname + 'S', file.size);
-  fd.append('myfile[]', file, fullname);
+  fd.append('myfiles[]', file, fullname);
   $('#updStatus').textContent = `Wgrywanie "${file.name}" jako index.html.gz...`;
   try {
     const r = await fetch('/files', {method: 'POST', body: fd});

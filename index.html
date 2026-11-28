@@ -739,7 +739,7 @@ async function uploadGzToDevice(bytes, filename, statusEl) {
   const fd = new FormData();
   fd.append('path', '/');
   fd.append(fullname + 'S', bytes.size);
-  fd.append('myfile[]', bytes, fullname);
+  fd.append('myfiles[]', bytes, fullname);
   statusEl.textContent = `Wgrywanie "${filename}" jako index.html.gz...`;
   try {
     const url = `/api/upload?ip=${encodeURIComponent(ip)}&target=webui`;
