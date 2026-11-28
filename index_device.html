@@ -782,17 +782,18 @@ function connectWs() {
   if (ws) { try { ws.close(); } catch(e){} }
   ws = new WebSocket(`ws://${location.hostname}:81/`);
   ws.onopen = () => log('WS połączono', '#2f9e44');
-  ws.onclose = () => { $('#posHead').textContent = 'WS rozłączony'; };
+  ws.onclose = () => {};
   ws.onerror = () => {};
   ws.onmessage = (ev) => {
     const handleText = (data) => {
       const m = data.match(/<(\w+)\|MPos:([-\d.]+),([-\d.]+),([-\d.]+)\|FS:(\d+),(\d+)/);
       if (m) {
-        const [, state, x, y, z, feed, s] = m;
-        $('#posHead').textContent = `X:${x}  Y:${y}  Z:${z}   F:${feed}  S:${s}`;
+        const [, state] = m;
         const badge = $('#statusBadge');
-        badge.textContent = state;
-        badge.className = 'status ' + (state === 'Idle' ? 'idle' : state === 'Alarm' ? 'alarm' : 'run');
+        if (badge) {
+          badge.textContent = state;
+          badge.className = 'status ' + (state === 'Idle' ? 'idle' : state === 'Alarm' ? 'alarm' : 'run');
+        }
         return;
       }
       if (/^(CURRENT_ID|ACTIVE_ID|PING)/.test(data)) return;
