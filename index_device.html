@@ -93,7 +93,7 @@
 
 <main>
 <div class="tabpanel active" id="tab-home">
-  <div class="card" style="grid-row:1 / span 2;display:flex;flex-direction:column;">
+  <div class="card" style="grid-row:1 / span 3;display:flex;flex-direction:column;">
     <h2>Jog</h2>
     <div class="steps" id="steps"></div>
     <div class="jog">
@@ -123,6 +123,12 @@
       <button id="laserOff">⬛ M5 (OFF)</button>
       <button id="testMove" title="Wykonuje bezpieczny testowy ruch: G91, M4 S&lt;moc&gt;, G1 X+8mm, potem M5 i powrót X-8mm. Obserwuj fizycznie diodę na płycie / moduł lasera.">🧪 Test</button>
     </div>
+  </div>
+
+  <div class="card" style="grid-column:2;">
+    <h2>Podgląd G-code <span id="gcName" style="text-transform:none;color:#ccc"></span></h2>
+    <canvas id="gcCanvas" style="width:100%;height:230px;display:block;background:#000;border:1px solid #333;border-radius:4px;"></canvas>
+    <div id="gcInfo" class="warn" style="margin-top:4px;">Kliknij 👁️ przy pliku, żeby wczytać ścieżki. <span style="color:#e03131">━</span> laser włączony · <span style="color:#666">━</span> przejazd · <span style="color:#51cf66">━</span> wykonane</div>
   </div>
 
   <div class="card" style="grid-column:2;">
@@ -262,6 +268,7 @@ function log(line, cls) {
   if (cls) d.style.color = cls;
   d.textContent = line;
   consoleEl.appendChild(d);
+  while (consoleEl.childElementCount > 600) consoleEl.removeChild(consoleEl.firstChild);
   consoleEl.scrollTop = consoleEl.scrollHeight;
 }
 
@@ -641,17 +648,24 @@ function renderSdTable(data) {
   }
   files.forEach(f => {
     const tr = document.createElement('tr');
-    const runBtn = `<button data-run="${f.name}" title="Uruchom plik na laserze ([ESP220])">▶️</button>`;
+    const runBtn = `<button data-view="${f.name}" title="Wczytaj podgląd ścieżek G-code">👁️</button><button data-run="${f.name}" title="Uruchom plik na laserze ([ESP220])">▶️</button>`;
     tr.innerHTML = `<td>📄 ${f.name}</td><td>${f.size}</td>` +
       `<td>${runBtn}<button data-del="${f.name}" data-isdir="false" title="Usuń">🗑️</button></td>`;
     body.appendChild(tr);
+  });
+  body.querySelectorAll('[data-view]').forEach(btn => {
+    btn.onclick = () => {
+      if (GC.tracking) gcStopTracking(false);
+      gcLoad(sdPath.replace(/\/?$/, '/') + btn.dataset.view, btn.dataset.view);
+    };
   });
   body.querySelectorAll('[data-run]').forEach(btn => {
     btn.onclick = async () => {
       const fullpath = sdPath.replace(/\/?$/, '/') + btn.dataset.run;
       const ok = await showConfirm(`Uruchomić "${btn.dataset.run}" na laserze? Maszyna zacznie się ruszać i może włączyć laser.`);
       if (!ok) return;
-      sendCommand(`[ESP220]${fullpath}`);
+      await sendCommand(`[ESP220]${fullpath}`);
+      gcStartTracking(fullpath, btn.dataset.run);
     };
   });
   body.querySelectorAll('[data-del]').forEach(btn => {
@@ -689,6 +703,298 @@ $('#sdUploadFile').addEventListener('change', async (e) => {
 });
 
 sdList('/');
+
+// --- Podgląd G-code (ścieżki lasera) + śledzenie pozycji w trakcie pracy ---
+const GC = {
+  path: null, name: '', lines: [], segs: null, bounds: null,
+  tracking: false, seenRun: false, pollTimer: null, startedAt: 0,
+  last: 0, lastLogged: 0, done: 0, pos: null, wco: [0, 0], state: '',
+  view: null, base: null, doneCv: null
+};
+const gcCanvas = $('#gcCanvas');
+
+function gcParse(text) {
+  const lines = text.split(/\r?\n/);
+  const X0 = [], Y0 = [], X1 = [], Y1 = [], B = [], L = [];
+  let x = 0, y = 0, abs = true, unit = 1, mode = 0, laser = false, s = 0;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const MAXSEG = 400000;
+  const add = (ax, ay, bx, by, burn, ln) => {
+    if (X0.length >= MAXSEG) return;
+    X0.push(ax); Y0.push(ay); X1.push(bx); Y1.push(by); B.push(burn ? 1 : 0); L.push(ln);
+    if (bx < minX) minX = bx; if (bx > maxX) maxX = bx;
+    if (by < minY) minY = by; if (by > maxY) maxY = by;
+    if (ax < minX) minX = ax; if (ax > maxX) maxX = ax;
+    if (ay < minY) minY = ay; if (ay > maxY) maxY = ay;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const clean = lines[i].replace(/\([^)]*\)/g, '').replace(/;.*$/, '').toUpperCase();
+    const w = {};
+    const gs = [], ms = [];
+    for (const m of clean.matchAll(/([A-Z])\s*([-+]?\d*\.?\d+)/g)) {
+      const v = parseFloat(m[2]);
+      if (m[1] === 'G') gs.push(v);
+      else if (m[1] === 'M') ms.push(v);
+      else w[m[1]] = v;
+    }
+    for (const g of gs) {
+      if (g === 90) abs = true; else if (g === 91) abs = false;
+      else if (g === 20) unit = 25.4; else if (g === 21) unit = 1;
+      else if (g >= 0 && g <= 3) mode = g;
+    }
+    for (const mm of ms) { if (mm === 3 || mm === 4) laser = true; else if (mm === 5) laser = false; }
+    if (w.S !== undefined) s = w.S;
+    if (gs.includes(92)) {
+      if (w.X !== undefined) x = w.X * unit;
+      if (w.Y !== undefined) y = w.Y * unit;
+      continue;
+    }
+    if (!gs.some(g => g >= 0 && g <= 3) && w.X === undefined && w.Y === undefined) continue;
+    if (w.X === undefined && w.Y === undefined && !(mode >= 2 && (w.I !== undefined || w.J !== undefined))) continue;
+    const nx = w.X === undefined ? x : (abs ? w.X * unit : x + w.X * unit);
+    const ny = w.Y === undefined ? y : (abs ? w.Y * unit : y + w.Y * unit);
+    const burn = mode !== 0 && laser && s > 0;
+    if (mode <= 1) {
+      if (nx !== x || ny !== y) add(x, y, nx, ny, burn, i);
+    } else {
+      // łuk: G2 (CW) / G3 (CCW), I/J względem punktu startu (jak w GRBL) albo R
+      const cw = mode === 2;
+      let cx, cy;
+      if (w.I !== undefined || w.J !== undefined) {
+        cx = x + (w.I || 0) * unit; cy = y + (w.J || 0) * unit;
+      } else if (w.R !== undefined) {
+        const r = w.R * unit, dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy);
+        if (d === 0) { x = nx; y = ny; continue; }
+        const h = Math.sqrt(Math.max(0, r * r - d * d / 4)) * (r < 0 ? -1 : 1);
+        const k = (cw ? -1 : 1) * h / d;
+        cx = x + dx / 2 - dy * k; cy = y + dy / 2 + dx * k;
+      } else { add(x, y, nx, ny, burn, i); x = nx; y = ny; continue; }
+      const rad = Math.hypot(x - cx, y - cy);
+      const a0 = Math.atan2(y - cy, x - cx);
+      let a1 = Math.atan2(ny - cy, nx - cx);
+      let sweep = a1 - a0;
+      if (cw) { if (sweep >= 0) sweep -= 2 * Math.PI; }
+      else { if (sweep <= 0) sweep += 2 * Math.PI; }
+      if (nx === x && ny === y && w.X === undefined && w.Y === undefined) sweep = cw ? -2 * Math.PI : 2 * Math.PI;
+      const n = Math.min(360, Math.max(4, Math.ceil(Math.abs(sweep) * rad / 0.5)));
+      let px = x, py = y;
+      for (let k = 1; k <= n; k++) {
+        const a = a0 + sweep * k / n;
+        const qx = k === n ? nx : cx + rad * Math.cos(a);
+        const qy = k === n ? ny : cy + rad * Math.sin(a);
+        add(px, py, qx, qy, burn, i);
+        px = qx; py = qy;
+      }
+    }
+    x = nx; y = ny;
+  }
+  const bounds = X0.length ? {minX, minY, maxX, maxY} : null;
+  return {lines, segs: {X0, Y0, X1, Y1, B, L, n: X0.length}, bounds};
+}
+
+function gcLayout() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(100, Math.round(gcCanvas.clientWidth * dpr));
+  const h = Math.max(100, Math.round(gcCanvas.clientHeight * dpr));
+  if (gcCanvas.width !== w || gcCanvas.height !== h) { gcCanvas.width = w; gcCanvas.height = h; return true; }
+  return false;
+}
+
+function gcCompute() {
+  const b = GC.bounds;
+  const W = gcCanvas.width, H = gcCanvas.height, pad = 14 * (window.devicePixelRatio || 1);
+  if (!b) { GC.view = null; return; }
+  const bw = Math.max(b.maxX - b.minX, 1e-6), bh = Math.max(b.maxY - b.minY, 1e-6);
+  const sc = Math.min((W - 2 * pad) / bw, (H - 2 * pad) / bh);
+  const ox = (W - bw * sc) / 2 - b.minX * sc;
+  const oy = H - ((H - bh * sc) / 2 - b.minY * sc); // oś Y w górę
+  GC.view = {sc, ox, oy};
+}
+const gcPX = x => GC.view.ox + x * GC.view.sc;
+const gcPY = y => GC.view.oy - y * GC.view.sc;
+
+function gcStroke(ctx, from, to, onlyBurn, color, width) {
+  const S = GC.segs;
+  ctx.beginPath();
+  for (let i = from; i < to; i++) {
+    if (onlyBurn !== null && !!S.B[i] !== onlyBurn) continue;
+    ctx.moveTo(gcPX(S.X0[i]), gcPY(S.Y0[i]));
+    ctx.lineTo(gcPX(S.X1[i]), gcPY(S.Y1[i]));
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+}
+
+function gcRenderBase() {
+  gcLayout(); gcCompute();
+  const W = gcCanvas.width, H = gcCanvas.height, dpr = window.devicePixelRatio || 1;
+  GC.base = document.createElement('canvas'); GC.base.width = W; GC.base.height = H;
+  GC.doneCv = document.createElement('canvas'); GC.doneCv.width = W; GC.doneCv.height = H;
+  GC.done = 0;
+  if (!GC.view || !GC.segs) return;
+  const c = GC.base.getContext('2d');
+  c.lineJoin = 'round';
+  gcStroke(c, 0, GC.segs.n, false, '#444', 1 * dpr);          // przejazdy bez lasera
+  gcStroke(c, 0, GC.segs.n, true, '#e03131', 1.4 * dpr);      // cięcie / grawer
+  gcAdvanceDone(GC.tracking ? GC.last : 0);
+}
+
+function gcAdvanceDone(to) {
+  if (!GC.doneCv || !GC.segs) return;
+  to = Math.min(to, GC.segs.n);
+  if (to < GC.done) { GC.doneCv.getContext('2d').clearRect(0, 0, GC.doneCv.width, GC.doneCv.height); GC.done = 0; }
+  if (to === GC.done) return;
+  const c = GC.doneCv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  c.lineJoin = 'round';
+  gcStroke(c, GC.done, to, false, '#1c4f2a', 1 * dpr);
+  gcStroke(c, GC.done, to, true, '#51cf66', 1.6 * dpr);
+  GC.done = to;
+}
+
+function gcDraw() {
+  if (gcLayout()) { if (GC.segs) gcRenderBase(); }
+  const ctx = gcCanvas.getContext('2d'), W = gcCanvas.width, H = gcCanvas.height, dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, W, H);
+  if (GC.base) ctx.drawImage(GC.base, 0, 0);
+  if (GC.doneCv) ctx.drawImage(GC.doneCv, 0, 0);
+  if (GC.view && GC.pos) {
+    const px = gcPX(GC.pos[0]), py = gcPY(GC.pos[1]);
+    ctx.beginPath(); ctx.arc(px, py, 9 * dpr, 0, 7);
+    ctx.strokeStyle = 'rgba(255,212,59,.5)'; ctx.lineWidth = 2 * dpr; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 4 * dpr, 0, 7);
+    ctx.fillStyle = '#ffd43b'; ctx.fill();
+  }
+}
+
+function gcInfo(msg) { $('#gcInfo').textContent = msg; }
+
+async function gcFetchFile(fullpath) {
+  const r = await fetch('/SD' + fullpath.split('/').map(encodeURIComponent).join('/'));
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (/html/i.test(r.headers.get('content-type') || '')) throw new Error('urządzenie nie zwróciło pliku');
+  return await r.text();
+}
+
+async function gcLoad(fullpath, name) {
+  gcInfo('Pobieranie ' + name + '...');
+  try {
+    const text = await gcFetchFile(fullpath);
+    const p = gcParse(text);
+    GC.path = fullpath; GC.name = name; GC.lines = p.lines; GC.segs = p.segs; GC.bounds = p.bounds;
+    GC.last = 0; GC.lastLogged = -1; GC.done = 0;
+    $('#gcName').textContent = '— ' + name;
+    gcRenderBase(); gcDraw();
+    if (!p.bounds) { gcInfo('Brak ruchów X/Y w pliku'); return false; }
+    const b = p.bounds;
+    gcInfo(`${p.lines.length} linii, ${p.segs.n} odcinków, obszar ${(b.maxX - b.minX).toFixed(1)} × ${(b.maxY - b.minY).toFixed(1)} mm` +
+      (p.segs.n >= 400000 ? ' (obcięto do 400 tys. odcinków)' : ''));
+    return true;
+  } catch (e) {
+    gcInfo('Błąd wczytywania: ' + e);
+    return false;
+  }
+}
+
+// --- pozycja lasera -> odcinek ścieżki -> linia G-code ---
+function gcDistSq(i, px, py) {
+  const S = GC.segs, ax = S.X0[i], ay = S.Y0[i], dx = S.X1[i] - ax, dy = S.Y1[i] - ay;
+  const l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const qx = ax + t * dx - px, qy = ay + t * dy - py;
+  return qx * qx + qy * qy;
+}
+
+function gcLocate(px, py) {
+  const n = GC.segs.n;
+  const search = (from, to) => {
+    let best = -1, bd = Infinity;
+    for (let i = from; i < to; i++) { const d = gcDistSq(i, px, py); if (d < bd) { bd = d; best = i; } }
+    return {best, bd};
+  };
+  let r = search(GC.last, Math.min(n, GC.last + 400));
+  if (r.best < 0 || r.bd > 4) { // > 2 mm od oczekiwanego miejsca - szukaj dalej w przód
+    const r2 = search(GC.last, n);
+    if (r2.best >= 0 && r2.bd < r.bd) r = r2;
+  }
+  return r.best;
+}
+
+function gcLogProgress(upToLine) {
+  if (GC.lastLogged < 0) GC.lastLogged = -1;
+  let from = GC.lastLogged + 1;
+  if (upToLine - from > 12) from = upToLine - 11; // przy dużym skoku pokaż tylko ostatnie linie
+  for (let i = from; i <= upToLine; i++) {
+    const t = (GC.lines[i] || '').trim();
+    if (!t || /^[;(]/.test(t)) continue;
+    log(`▶ ${i + 1}: ${t}`, '#ffd43b');
+  }
+  if (upToLine > GC.lastLogged) GC.lastLogged = upToLine;
+}
+
+function gcStatus(text) {
+  let last = null;
+  for (const m of text.matchAll(/<(\w+)(?::\d+)?\|(MPos|WPos):(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?/g)) last = m;
+  if (!last) return;
+  const wc = text.match(/\|WCO:(-?[\d.]+),(-?[\d.]+)/);
+  if (wc) GC.wco = [parseFloat(wc[1]), parseFloat(wc[2])];
+  let x = parseFloat(last[3]), y = parseFloat(last[4]);
+  if (last[2] === 'MPos') { x -= GC.wco[0]; y -= GC.wco[1]; }
+  GC.state = last[1];
+  GC.pos = [x, y];
+  if (GC.segs && GC.segs.n) {
+    if (GC.tracking) {
+      const i = gcLocate(x, y);
+      if (i >= 0) {
+        GC.last = Math.max(GC.last, i);
+        gcLogProgress(GC.segs.L[GC.last]);
+        gcAdvanceDone(GC.last);
+        gcInfo(`${GC.name}: linia ${GC.segs.L[GC.last] + 1}/${GC.lines.length} · X${x.toFixed(2)} Y${y.toFixed(2)} · ${GC.state}`);
+      }
+      if (GC.state === 'Run') GC.seenRun = true;
+      const idle = GC.state === 'Idle' || GC.state === 'Alarm';
+      if ((GC.seenRun && idle) || (!GC.seenRun && idle && Date.now() - GC.startedAt > 20000)) gcStopTracking(GC.seenRun && GC.state === 'Idle');
+    }
+  }
+  gcDraw();
+}
+
+let gcPolling = false;
+async function gcPoll() {
+  if (gcPolling) return;
+  gcPolling = true;
+  try {
+  // odpowiedź na '?' wraca asynchronicznie przez WebSocket (-> gcStatus)
+  await fetch('/command?plain=' + encodeURIComponent('?'));
+  } catch (e) {}
+  gcPolling = false;
+}
+
+function gcStopTracking(finished) {
+  GC.tracking = false;
+  clearInterval(GC.pollTimer); GC.pollTimer = null;
+  if (finished && GC.segs) {
+    gcLogProgress(GC.lines.length - 1);
+    gcAdvanceDone(GC.segs.n);
+    log('✔ Zakończono: ' + GC.name, '#51cf66');
+    gcInfo(`${GC.name}: zakończono`);
+  } else if (GC.segs) {
+    log('■ Koniec śledzenia: ' + GC.name + ' (' + GC.state + ')', '#f08c00');
+  }
+  gcDraw();
+}
+
+async function gcStartTracking(fullpath, name) {
+  if (GC.path !== fullpath || !GC.segs) { if (!(await gcLoad(fullpath, name))) return; }
+  if (GC.pollTimer) clearInterval(GC.pollTimer);
+  GC.tracking = true; GC.seenRun = false; GC.startedAt = Date.now();
+  GC.last = 0; GC.lastLogged = -1; GC.done = 0;
+  if (GC.doneCv) GC.doneCv.getContext('2d').clearRect(0, 0, GC.doneCv.width, GC.doneCv.height);
+  GC.pollTimer = setInterval(gcPoll, 400);
+  gcPoll();
+}
+
+window.addEventListener('resize', () => { if (GC.segs) { gcRenderBase(); } gcDraw(); });
+gcDraw();
 
 // --- Pliki na karcie SD w zakładce Update (tylko podglad + pobierz) ---
 let updSdPath = '/';
@@ -785,6 +1091,7 @@ function connectWs() {
   ws.onerror = () => {};
   ws.onmessage = (ev) => {
     const handleText = (data) => {
+      gcStatus(data);
       const m = data.match(/<(\w+)\|MPos:([-\d.]+),([-\d.]+),([-\d.]+)\|FS:(\d+),(\d+)/);
       if (m) {
         const [, state] = m;

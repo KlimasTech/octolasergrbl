@@ -166,6 +166,48 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(f"build error: {e}".encode())
             return
+        if parsed.path == "/api/poll":
+            # Zapytanie o status ('?') przez HTTP /command - nie otwiera drugiego
+            # polaczenia TCP do portu 8080 w trakcie pracy. Prawdziwa odpowiedz
+            # GRBL przychodzi przez WebSocket (port 81); tresc HTTP zwykle pusta.
+            qs = urllib.parse.parse_qs(parsed.query)
+            target_ip = qs.get("ip", [""])[0]
+            try:
+                body = send_esp_command(target_ip, "?", timeout=3) if target_ip else ""
+                self.send_response(200)
+            except Exception as e:
+                body = ""
+                self.send_response(502)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body.encode())
+            return
+        if parsed.path == "/api/sdfile":
+            qs = urllib.parse.parse_qs(parsed.query)
+            target_ip = qs.get("ip", [""])[0]
+            fpath = qs.get("path", [""])[0]
+            if not target_ip or not fpath.startswith("/"):
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(b"missing ip/path")
+                return
+            try:
+                url = f"http://{target_ip}/SD" + urllib.parse.quote(fpath)
+                req = urllib.request.Request(url, headers={"User-Agent": "lasergrbl-panel-proxy"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    body = r.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self.send_response(502)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(f"proxy error: {e}".encode())
+            return
         if parsed.path == "/api/files":
             qs = urllib.parse.parse_qs(parsed.query)
             target_ip = qs.get("ip", [""])[0]

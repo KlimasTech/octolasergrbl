@@ -33,7 +33,7 @@ użyj zakładki **Update** w panelu (przycisk "Update" + wybór pliku
 
 | Zakładka | Co robi |
 |---|---|
-| Home | Jog (X/Y), Home/Unlock, SET HOME (`G92 X0 Y0`), suwak mocy lasera + M4/M5/Test, lista plików `.nc` z karty SD (start/usuń) |
+| Home | Jog (X/Y), Home/Unlock, SET HOME (`G92 X0 Y0`), suwak mocy lasera + M4/M5/Test, lista plików `.nc` z karty SD (👁️ podgląd ścieżek / start / usuń), okno podglądu G-code z pozycją lasera na żywo |
 | Konfiguracja GRBL | Wczytaj/edytuj/zapisz `$$`, import/export do pliku |
 | Konfiguracja ESP | Wczytaj/edytuj/zapisz ustawienia sieciowe ESP3D (`[ESP400]`/`[ESP401]`) jako tabela z polami/suwakami/listami zamiast surowego JSON |
 | Info | Dane urządzenia (`[ESP420]`/`[ESP800]`) |
