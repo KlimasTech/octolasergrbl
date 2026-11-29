@@ -76,6 +76,12 @@
   #modalBox button.danger{background:var(--acc);border-color:var(--acc);}
   #modalBox button.danger:hover{background:#c92a2a;}
 button:disabled { opacity: .35; cursor: not-allowed; }
+.camBox{cursor:zoom-in;}
+.camBox .camHint{display:none;}
+.camBox.big{position:fixed!important;inset:0;z-index:2000;margin:0!important;max-width:none!important;min-height:0!important;border:0!important;border-radius:0!important;display:flex!important;align-items:center;justify-content:center;background:#000;cursor:zoom-out;}
+.camBox.big img,.camBox.big video{width:auto!important;max-width:100%;height:100%;object-fit:contain;}
+.camBox.big .camHint{display:block;position:absolute;top:10px;right:14px;color:#aaa;font-size:13px;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:4px;pointer-events:none;}
+.camModeBtn.active{background:var(--acc);color:#fff;border-color:var(--acc);}
 </style>
 </head>
 <body>
@@ -147,8 +153,8 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   </div>
   <div class="card" id="camCard" style="grid-column:1;grid-row:4;display:none;">
     <h2>Kamera <span class="camStatus" style="text-transform:none;color:#ccc"></span></h2>
-    <div style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:none;"><video id="camVid" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
-    <div class="row" style="margin-top:8px;margin-bottom:0;"><button class="camReload">🔄 Połącz ponownie</button></div>
+    <div id="camBox1" class="camBox" title="Kliknij, aby powiększyć" style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:none;"><video id="camVid" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camHint">✕ kliknij lub Esc, aby zamknąć</div><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
+    <div class="row" style="margin-top:8px;margin-bottom:0;"><button class="camModeBtn" data-mode="video" title="Wideo na żywo przez go2rtc (port go2rtc)">go2rtc</button><button class="camModeBtn" data-mode="snap" title="Zdjęcia ~1/s przez HTTP (snapshot.sh, port HTTP)">http</button><button class="camReload">🔄 Połącz ponownie</button></div>
   </div>
 </div>
 
@@ -195,7 +201,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
     <div class="row"><label style="min-width:130px;">Port go2rtc:</label><input id="camGport" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><label style="min-width:130px;">Rozdzielczość:</label><select id="camRes"><option value="low">niska 640×360 (lżej)</option><option value="high">wysoka 1080p (ciężej)</option></select></div>
     <div class="row"><button id="camSave">💾 Zapisz i połącz</button><span class="camStatus warn" style="margin:0;"></span></div>
-    <div id="camBox2" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:none;"><video id="camVid2" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
+    <div id="camBox2" class="camBox" title="Kliknij, aby powiększyć" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:none;"><video id="camVid2" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camHint">✕ kliknij lub Esc, aby zamknąć</div><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
     <p class="warn">Wideo idzie wprost z kamery przez go2rtc (<code>:1984</code>, H.264/MP4, bez bramki i bez hasła w sieci LAN). Przeglądarka nie odtwarza RTSP, więc używany jest tylko host z adresu (można wkleić też <code>rtsp://adres/...</code>). Tryb „zdjęcia” pobiera <code>/cgi-bin/snapshot.sh</code> z portu HTTP kamery (ok. 1 klatka/s) i jest zapasowy.</p>
   </div>
 </div>
@@ -415,6 +421,8 @@ function camRefresh() {
   const tab = document.querySelector('.tabbtn.active').dataset.tab;
   $('#camCard').style.display = cam.on ? '' : 'none';
   camStop();
+  document.querySelectorAll('.camModeBtn').forEach(b => b.classList.toggle('active', b.dataset.mode === cam.mode));
+  if (!cam.on) document.querySelectorAll('.camBox.big').forEach(b => b.classList.remove('big'));
   const where = tab === 'home' ? '' : tab === 'cam' ? '2' : null;
   $('#camBox2').style.display = tab === 'cam' && cam.on ? 'block' : 'none';
   ['', '2'].forEach(n => {
@@ -446,6 +454,11 @@ $('#camSave').onclick = () => {
   camRefresh();
 };
 document.querySelectorAll('.camReload').forEach(b => b.onclick = () => camRefresh());
+document.querySelectorAll('.camBox').forEach(b => { b.onclick = () => b.classList.toggle('big'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.camBox.big').forEach(b => b.classList.remove('big')); });
+document.querySelectorAll('.camModeBtn').forEach(b => {
+  b.onclick = () => { cam.mode = b.dataset.mode; camSet('mode', cam.mode); $('#camMode').value = cam.mode; camRefresh(); };
+});
 camRefresh();
 
 // --- Info ---
