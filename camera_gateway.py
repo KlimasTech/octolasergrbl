@@ -68,15 +68,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._plain(400, "bad w/fps")
         proc = first = None
         err = []
-        for attempt in range(2):  # kamera (yi-hack) przy zimnym starcie czasem odrzuca 1. polaczenie
+        for attempt in range(3):  # kamera (yi-hack) przy zimnym starcie czasem odrzuca 1. polaczenie
             try:
                 proc = subprocess.Popen(build_cmd(url, width, fps), stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
             except OSError as e:
                 return self._plain(500, f"nie moge uruchomic ffmpeg: {e}")
-            # watchdog: jesli kamera nie odda zadnych danych w 20 s, ubij ffmpeg
+            # watchdog: jesli kamera nie odda zadnych danych w 10 s, ubij ffmpeg
             got_data = threading.Event()
-            threading.Timer(20, lambda p=proc, g=got_data: None if g.is_set() else p.kill()).start()
+            threading.Timer(10, lambda p=proc, g=got_data: None if g.is_set() else p.kill()).start()
             first = proc.stdout.read(4096)
             got_data.set()
             if first:
@@ -85,7 +85,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                    if l.strip() and "Last message repeated" not in l]
             proc.kill()
             proc.wait()
-            if attempt == 0 and not any("401" in l or "Unauthorized" in l for l in err):
+            if attempt < 2 and not any("401" in l or "Unauthorized" in l for l in err):
                 time.sleep(1.5)
                 continue
             break
