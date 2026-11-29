@@ -20,11 +20,6 @@ Panel istnieje w dwóch wariantach:
 
 ## Szybki start
 
-```bash
-python server.py
-# otwórz http://localhost:8765, wpisz IP swojego kontrolera i działaj
-```
-
 Żeby wgrać panel NA sam kontroler (zamiast/obok stockowego ESP3D WebUI),
 użyj zakładki **Update** w panelu (przycisk "Update" + wybór pliku
 `dist/index.html.gz`), albo zobacz `docs/INSTALL.md` po kroku ręcznym.
