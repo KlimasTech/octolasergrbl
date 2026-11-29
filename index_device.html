@@ -84,6 +84,14 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 .camBox.big .camClose:hover{background:var(--acc);border-color:var(--acc);color:#fff;transform:translateY(-1px);}
 .hA{grid-column:1;grid-row:1;}.hB{grid-column:2;grid-row:1;}.hC{grid-column:1;grid-row:2;}.hD{grid-column:2;grid-row:2;}
 @media (max-width:640px){.hA,.hB,.hC,.hD{grid-column:1;grid-row:auto;}}
+/* paski przewijania */
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:#141416;border-radius:8px;}
+::-webkit-scrollbar-thumb{background:#3b3b43;border:2px solid #141416;border-radius:8px;min-height:36px;}
+::-webkit-scrollbar-thumb:hover{background:#5a5a66;}
+::-webkit-scrollbar-thumb:active{background:var(--acc);}
+::-webkit-scrollbar-corner{background:transparent;}
+@supports (-moz-appearance:none){*{scrollbar-width:thin;scrollbar-color:#3b3b43 #141416;}}
 </style>
 </head>
 <body>
@@ -226,7 +234,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   </div>
 
   <div class="card full">
-    <h2>Pliki na karcie SD</h2>
+    <h2>Pliki urządzenia (tu leży index.html.gz)</h2>
     <div class="cfgbar">
       <span id="updSdPath" class="pos" style="font-size:13px;">/</span>
       <button id="updSdRefresh" title="Wczytaj listę plików">📥 Wczytaj</button>
@@ -1157,18 +1165,18 @@ window.addEventListener('resize', () => { if (GC.segs) { gcRenderBase(); } gcDra
 if (window.ResizeObserver) new ResizeObserver(() => { if (GC.segs) gcRenderBase(); gcDraw(); }).observe(gcCanvas);
 gcDraw();
 
-// --- Pliki na karcie SD w zakładce Update (tylko podglad + pobierz) ---
+// --- Pliki urzadzenia (pamiec wewnetrzna, /files) w zakladce Update ---
 let updSdPath = '/';
 async function updSdList(path) {
   updSdPath = path;
   $('#updSdPath').textContent = path;
   $('#updSdStatus').textContent = 'Wczytywanie...';
   try {
-    const url = `/upload?path=${encodeURIComponent(path)}`;
+    const url = `/files?path=${encodeURIComponent(path)}`;
     const r = await fetch(url);
     const data = await r.json();
     renderUpdSdTable(data);
-    $('#updSdStatus').textContent = `Total: ${data.total}  Used: ${data.used} (${data.occupation}%)`;
+    $('#updSdStatus').textContent = `Pamięć urządzenia: ${data.used} z ${data.total} (${data.occupation}%)`;
   } catch (e) {
     $('#updSdStatus').textContent = 'Błąd: ' + e;
   }
@@ -1191,7 +1199,7 @@ function renderUpdSdTable(data) {
     const tr = document.createElement('tr');
     const nameCell = isDir
       ? `<button data-updir="${f.name}" title="Otwórz folder">📁 ${f.name}</button>`
-      : `📄 ${f.name}`;
+      : (f.name.replace(/^\//, '') === 'index.html.gz' ? `📄 <b style="color:#ffd43b">${f.name}</b> <span class="desc">(WebGui)</span>` : `📄 ${f.name}`);
     tr.innerHTML = `<td>${nameCell}</td><td>${isDir ? '' : f.size}</td><td></td>`;
     body.appendChild(tr);
   });
@@ -1222,6 +1230,7 @@ $('#updUploadFile').addEventListener('change', async (e) => {
     $('#updStatus').textContent = r.ok
       ? `Wgrano. Kliknij "Restart ESP3D" albo zrób power-cycle, żeby zmiana była widoczna.`
       : `Błąd wgrywania: ${text}`;
+    if (r.ok) updSdList(updSdPath);
   } catch (err) {
     $('#updStatus').textContent = 'Błąd: ' + err;
   }

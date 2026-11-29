@@ -53,7 +53,7 @@ def send_esp_command(ip, cmd, timeout=8):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode(errors="replace")
 
-def fetch_files_api(ip, action, filename, path, timeout=8):
+def fetch_files_api(ip, action, filename, path, timeout=8, target="sd"):
     """List/delete files on the SD card.
 
     This board reports 'Direct SD' in [ESP800] - confirmed against the
@@ -61,7 +61,10 @@ def fetch_files_api(ip, action, filename, path, timeout=8):
     (optionally &action=delete|deletedir&filename=...) for listing and
     deleting, NOT /files?action=... (that endpoint only reports the
     internal SPIFFS flash, always empty/wrong total for this board)."""
-    if action == "list":
+    if action == "list" and target == "flash":
+        # pamiec wewnetrzna (SPIFFS) - tu lezy index.html.gz
+        url = f"http://{ip}/files?path={urllib.parse.quote(path)}"
+    elif action == "list":
         url = f"http://{ip}/upload?path={urllib.parse.quote(path)}"
     else:
         url = (f"http://{ip}/upload?path={urllib.parse.quote(path)}"
@@ -214,13 +217,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             action = qs.get("action", ["list"])[0]
             filename = qs.get("filename", ["all"])[0]
             path = qs.get("path", ["/"])[0]
+            target = qs.get("target", ["sd"])[0]
             if not target_ip:
                 self.send_response(400)
                 self.end_headers()
                 self.wfile.write(b"missing ip")
                 return
             try:
-                body = fetch_files_api(target_ip, action, filename, path)
+                body = fetch_files_api(target_ip, action, filename, path, target=target)
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
