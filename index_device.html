@@ -145,7 +145,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   </div>
   <div class="card" id="camCard" style="grid-column:1;grid-row:4;display:none;">
     <h2>Kamera <span class="camStatus" style="text-transform:none;color:#ccc"></span></h2>
-    <img id="camImg" alt="" style="width:100%;display:block;background:#000;border:1px solid #333;border-radius:4px;min-height:110px;">
+    <div style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:block;"><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
     <div class="row" style="margin-top:8px;margin-bottom:0;"><button class="camReload">🔄 Połącz ponownie</button></div>
   </div>
 </div>
@@ -190,7 +190,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
     <div class="row"><label style="min-width:110px;">Adres RTSP:</label><input id="camRtsp" type="text" placeholder="rtsp://user:haslo@192.168.1.50:554/stream1" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><label style="min-width:110px;">Bramka wideo:</label><input id="camGw" type="text" placeholder="http://10.10.1.10:8766" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><button id="camSave">💾 Zapisz i połącz</button><span class="camStatus warn" style="margin:0;"></span></div>
-    <img id="camImg2" alt="" style="max-width:480px;width:100%;display:none;background:#000;border:1px solid #333;border-radius:4px;margin-top:6px;">
+    <div id="camBox2" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:block;"><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
     <p class="warn">Przeglądarka nie odtwarza RTSP, więc obraz idzie przez bramkę <code>camera_gateway.py</code> (RTSP→MJPEG, ffmpeg), uruchomioną na komputerze w sieci. Adres RTSP z hasłem jest zapisany tylko w tej przeglądarce (localStorage) i przekazywany bramce.</p>
   </div>
 </div>
@@ -393,7 +393,11 @@ const cam = {
   gw: camGet('gw') || ((location.port === '8765' || location.hostname === 'localhost') ? `http://${location.hostname}:8766` : 'http://10.10.1.10:8766')
 };
 let camAbort = null;
-const camStatus = t => document.querySelectorAll('.camStatus').forEach(e => { e.textContent = t; });
+const camStatus = t => {
+  const live = t === 'na żywo';
+  document.querySelectorAll('.camStatus').forEach(e => { e.textContent = live ? t : ''; });
+  document.querySelectorAll('.camMsg').forEach(e => { e.textContent = live ? '' : t; });
+};
 function camSrc() {
   const u = cam.rtsp;
   return cam.gw.replace(/\/+$/, '') + '/camera.mjpg?rtsp=' + encodeURIComponent(u) + '&_=' + Date.now();
@@ -407,7 +411,7 @@ function camRefresh() {
   $('#camCard').style.display = cam.on ? '' : 'none';
   camStop();
   const img = tab === 'home' ? $('#camImg') : tab === 'cam' ? $('#camImg2') : null;
-  $('#camImg2').style.display = tab === 'cam' && cam.on ? 'block' : 'none';
+  $('#camBox2').style.display = tab === 'cam' && cam.on ? 'block' : 'none';
   if (!cam.on) { camStatus(''); return; }
   if (!img) return;
   if (!cam.rtsp) { camStatus('podaj adres RTSP w zakładce Kamera'); return; }
