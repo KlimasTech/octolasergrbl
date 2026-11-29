@@ -19,6 +19,7 @@ import socketserver
 import subprocess
 import sys
 import threading
+import time
 import urllib.parse
 
 PORT = int(os.environ.get("CAM_PORT", "8766"))
@@ -65,20 +66,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
             fps = max(1, min(30, int(qs.get("fps", ["10"])[0])))
         except ValueError:
             return self._plain(400, "bad w/fps")
-        try:
-            proc = subprocess.Popen(build_cmd(url, width, fps), stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
-        except OSError as e:
-            return self._plain(500, f"nie moge uruchomic ffmpeg: {e}")
-        # watchdog: jesli kamera nie odda zadnych danych w 12 s, ubij ffmpeg
-        got_data = threading.Event()
-        threading.Timer(12, lambda: None if got_data.is_set() else proc.kill()).start()
-        try:
+        proc = first = None
+        err = []
+        for attempt in range(2):  # kamera (yi-hack) przy zimnym starcie czasem odrzuca 1. polaczenie
+            try:
+                proc = subprocess.Popen(build_cmd(url, width, fps), stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
+            except OSError as e:
+                return self._plain(500, f"nie moge uruchomic ffmpeg: {e}")
+            # watchdog: jesli kamera nie odda zadnych danych w 20 s, ubij ffmpeg
+            got_data = threading.Event()
+            threading.Timer(20, lambda p=proc, g=got_data: None if g.is_set() else p.kill()).start()
             first = proc.stdout.read(4096)
-            got_data.set()  # poczekaj na pierwsze dane zanim wyslemy naglowki
-            if not first:
-                err = proc.stderr.read().decode(errors="replace").strip().splitlines()
-                return self._plain(502, "ffmpeg: " + (err[-1] if err else "brak danych z kamery"))
+            got_data.set()
+            if first:
+                break
+            err = [l for l in proc.stderr.read().decode(errors="replace").strip().splitlines()
+                   if l.strip() and "Last message repeated" not in l]
+            proc.kill()
+            proc.wait()
+            if attempt == 0 and not any("401" in l or "Unauthorized" in l for l in err):
+                time.sleep(1.5)
+                continue
+            break
+        if not first:
+            return self._plain(502, "ffmpeg: " + (err[-1].strip() if err else "brak danych z kamery"))
+        try:
             self.send_response(200)
             self.send_header("Content-Type", f"multipart/x-mixed-replace;boundary={BOUNDARY}")
             self.send_header("Cache-Control", "no-store")

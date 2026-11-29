@@ -392,7 +392,7 @@ const camSet = (k, v) => localStorage.setItem('octo_cam_' + k, v);
 const cam = {
   on: camGet('on') === '1',
   rtsp: camGet('rtsp') || 'rtsp://10.10.4.28/ch0_0.h264',
-  user: camGet('user') || '',
+  user: camGet('user') === null ? 'admin' : camGet('user'),
   pass: camGet('pass') || '',
   gw: camGet('gw') || ((location.port === '8765' || location.hostname === 'localhost') ? `http://${location.hostname}:8766` : 'http://10.10.1.10:8766')
 };
