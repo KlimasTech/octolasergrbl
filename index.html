@@ -118,7 +118,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 
 <main>
 <div class="tabpanel active" id="tab-home">
-  <div class="card hA" style="display:flex;flex-direction:column;">
+  <div class="card hA" id="jogCard" style="display:flex;flex-direction:column;">
     <h2>Jog</h2>
     <div class="steps" id="steps"></div>
     <div class="jog">
@@ -131,7 +131,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
       <button id="setHome" title="Ustaw bieżącą pozycję jako zero (G92 X0 Y0)">📍 SET HOME</button>
     </div>
     <div class="row" style="justify-content:center;margin-top:10px;">
-      <label>Feed (mm/min):</label>
+      <label>Skok (mm/min):</label>
       <input id="feed" type="number" value="1000" style="width:80px">
     </div>
   </div>
@@ -1143,7 +1143,7 @@ async function gcPoll() {
 }
 
 function gcLock() {
-  document.querySelectorAll('[data-view], .startBtn').forEach(b => { b.disabled = GC.tracking; });
+  document.querySelectorAll('[data-view], .startBtn, #jogCard button, #jogCard input').forEach(b => { b.disabled = GC.tracking; });
 }
 
 function gcStopTracking(finished) {
