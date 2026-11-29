@@ -77,11 +77,13 @@
   #modalBox button.danger:hover{background:#c92a2a;}
 button:disabled { opacity: .35; cursor: not-allowed; }
 .camBox{cursor:zoom-in;}
-.camBox .camHint{display:none;}
-.camBox.big{position:fixed!important;inset:0;z-index:2000;margin:0!important;max-width:none!important;min-height:0!important;border:0!important;border-radius:0!important;display:flex!important;align-items:center;justify-content:center;background:#000;cursor:zoom-out;}
-.camBox.big img,.camBox.big video{width:auto!important;max-width:100%;height:100%;object-fit:contain;}
-.camBox.big .camHint{display:block;position:absolute;top:10px;right:14px;color:#aaa;font-size:13px;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:4px;pointer-events:none;}
-.camModeBtn.active{background:var(--acc);color:#fff;border-color:var(--acc);}
+.camBox .camClose,.camBox .camTitle{display:none;}
+.camBox.big{position:fixed!important;inset:0;z-index:2000;margin:0!important;max-width:none!important;min-height:0!important;border:0!important;border-radius:0!important;display:flex!important;align-items:center;justify-content:center;background:rgba(5,5,8,.92)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:default;}
+.camBox.big img,.camBox.big video{width:min(92vw,152vh)!important;height:auto!important;max-height:86vh;aspect-ratio:16/9;object-fit:contain;background:#000;border:1px solid #3a3a3a;border-radius:12px;box-shadow:0 0 0 6px #17171b,0 0 0 7px #2c2c33,0 24px 60px rgba(0,0,0,.75);}
+.camBox.big .camMsg{position:static;inset:auto;max-width:80vw;}
+.camBox.big .camTitle{display:block;position:absolute;top:16px;left:20px;color:#d0d0d8;font-size:14px;letter-spacing:.04em;pointer-events:none;}
+.camBox.big .camClose{display:flex;position:absolute;top:12px;right:16px;width:40px;height:40px;align-items:center;justify-content:center;padding:0;font-size:20px;line-height:1;color:#eee;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:50%;cursor:pointer;transition:background .15s,transform .15s;}
+.camBox.big .camClose:hover{background:var(--acc);border-color:var(--acc);color:#fff;transform:scale(1.08);}
 </style>
 </head>
 <body>
@@ -153,8 +155,8 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   </div>
   <div class="card" id="camCard" style="grid-column:1;grid-row:4;display:none;">
     <h2>Kamera <span class="camStatus" style="text-transform:none;color:#ccc"></span></h2>
-    <div id="camBox1" class="camBox" title="Kliknij, aby powiększyć" style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:none;"><video id="camVid" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camHint">✕ kliknij lub Esc, aby zamknąć</div><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
-    <div class="row" style="margin-top:8px;margin-bottom:0;"><button class="camModeBtn" data-mode="video" title="Wideo na żywo przez go2rtc (port go2rtc)">go2rtc</button><button class="camModeBtn" data-mode="snap" title="Zdjęcia ~1/s przez HTTP (snapshot.sh, port HTTP)">http</button><button class="camReload">🔄 Połącz ponownie</button></div>
+    <div id="camBox1" class="camBox" title="Kliknij, aby powiększyć" style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:none;"><video id="camVid" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camTitle">📷 Kamera</div><button class="camClose" title="Zamknij (Esc)" aria-label="Zamknij">✕</button><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
+    <div class="row" style="margin-top:8px;margin-bottom:0;"><button class="camReload">🔄 Połącz ponownie</button></div>
   </div>
 </div>
 
@@ -196,13 +198,11 @@ button:disabled { opacity: .35; cursor: not-allowed; }
     <h2>Kamera</h2>
     <label class="row" style="gap:10px;cursor:pointer;font-size:15px;"><input type="checkbox" id="camEnable" style="width:18px;height:18px;"> Włącz obsługę kamery</label>
     <div class="row"><label style="min-width:130px;">Adres kamery:</label><input id="camHost" type="text" placeholder="10.10.4.28" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
-    <div class="row"><label style="min-width:130px;">Port HTTP:</label><input id="camPort" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
+    <div class="row"><label id="camPortLbl" style="min-width:130px;">Port:</label><input id="camPort" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><label style="min-width:130px;">Tryb obrazu:</label><select id="camMode"><option value="video">wideo na żywo (go2rtc)</option><option value="snap">zdjęcia ~1/s (snapshot)</option></select></div>
-    <div class="row"><label style="min-width:130px;">Port go2rtc:</label><input id="camGport" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><label style="min-width:130px;">Rozdzielczość:</label><select id="camRes"><option value="low">niska 640×360 (lżej)</option><option value="high">wysoka 1080p (ciężej)</option></select></div>
     <div class="row"><button id="camSave">💾 Zapisz i połącz</button><span class="camStatus warn" style="margin:0;"></span></div>
-    <div id="camBox2" class="camBox" title="Kliknij, aby powiększyć" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:none;"><video id="camVid2" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camHint">✕ kliknij lub Esc, aby zamknąć</div><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
-    <p class="warn">Wideo idzie wprost z kamery przez go2rtc (<code>:1984</code>, H.264/MP4, bez bramki i bez hasła w sieci LAN). Przeglądarka nie odtwarza RTSP, więc używany jest tylko host z adresu (można wkleić też <code>rtsp://adres/...</code>). Tryb „zdjęcia” pobiera <code>/cgi-bin/snapshot.sh</code> z portu HTTP kamery (ok. 1 klatka/s) i jest zapasowy.</p>
+    <div id="camBox2" class="camBox" title="Kliknij, aby powiększyć" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:none;"><video id="camVid2" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camTitle">📷 Kamera</div><button class="camClose" title="Zamknij (Esc)" aria-label="Zamknij">✕</button><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
   </div>
 </div>
 
@@ -421,7 +421,6 @@ function camRefresh() {
   const tab = document.querySelector('.tabbtn.active').dataset.tab;
   $('#camCard').style.display = cam.on ? '' : 'none';
   camStop();
-  document.querySelectorAll('.camModeBtn').forEach(b => b.classList.toggle('active', b.dataset.mode === cam.mode));
   if (!cam.on) document.querySelectorAll('.camBox.big').forEach(b => b.classList.remove('big'));
   const where = tab === 'home' ? '' : tab === 'cam' ? '2' : null;
   $('#camBox2').style.display = tab === 'cam' && cam.on ? 'block' : 'none';
@@ -438,27 +437,37 @@ function camRefresh() {
 }
 $('#camEnable').checked = cam.on;
 $('#camHost').value = cam.host;
-$('#camPort').value = cam.port;
-$('#camGport').value = cam.gport;
 $('#camMode').value = cam.mode;
+const camPortSync = () => {
+  $('#camPort').value = cam.mode === 'snap' ? cam.port : cam.gport;
+  $('#camPortLbl').textContent = cam.mode === 'snap' ? 'Port (http):' : 'Port (go2rtc):';
+};
+const camCommitPort = () => {
+  const v = parseInt($('#camPort').value, 10);
+  if (cam.mode === 'snap') { cam.port = String(v || 8080); camSet('port', cam.port); }
+  else { cam.gport = String(v || 1984); camSet('gport', cam.gport); }
+};
+const camSetMode = m => { camCommitPort(); cam.mode = m; camSet('mode', m); $('#camMode').value = m; camPortSync(); camRefresh(); };
+camPortSync();
+$('#camMode').onchange = e => camSetMode(e.target.value);
 $('#camRes').value = cam.res;
 $('#camEnable').onchange = e => { cam.on = e.target.checked; camSet('on', cam.on ? '1' : '0'); camRefresh(); };
 $('#camSave').onclick = () => {
   cam.host = camHostOf($('#camHost').value) || cam.host;
-  cam.port = String(parseInt($('#camPort').value, 10) || 8080);
-  cam.gport = String(parseInt($('#camGport').value, 10) || 1984);
-  cam.mode = $('#camMode').value;
+  camCommitPort();
   cam.res = $('#camRes').value;
-  $('#camHost').value = cam.host; $('#camPort').value = cam.port; $('#camGport').value = cam.gport;
-  camSet('host', cam.host); camSet('port', cam.port); camSet('gport', cam.gport); camSet('mode', cam.mode); camSet('res', cam.res);
+  $('#camHost').value = cam.host; camPortSync();
+  camSet('host', cam.host); camSet('res', cam.res);
   camRefresh();
 };
 document.querySelectorAll('.camReload').forEach(b => b.onclick = () => camRefresh());
-document.querySelectorAll('.camBox').forEach(b => { b.onclick = () => b.classList.toggle('big'); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.camBox.big').forEach(b => b.classList.remove('big')); });
-document.querySelectorAll('.camModeBtn').forEach(b => {
-  b.onclick = () => { cam.mode = b.dataset.mode; camSet('mode', cam.mode); $('#camMode').value = cam.mode; camRefresh(); };
+document.querySelectorAll('.camBox').forEach(b => {
+  b.onclick = e => {
+    if (!b.classList.contains('big')) b.classList.add('big');
+    else if (!e.target.matches('img, video')) b.classList.remove('big');
+  };
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.camBox.big').forEach(b => b.classList.remove('big')); });
 camRefresh();
 
 // --- Info ---
