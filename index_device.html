@@ -82,6 +82,8 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 .camBox.big .camMsg{position:static;inset:auto;max-width:80vw;order:2;}
 .camBox.big .camClose{display:inline-flex;order:3;position:static;align-items:center;justify-content:center;padding:9px 34px;font-size:15px;font-weight:600;letter-spacing:.03em;color:#eee;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:999px;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;}
 .camBox.big .camClose:hover{background:var(--acc);border-color:var(--acc);color:#fff;transform:translateY(-1px);}
+.hA{grid-column:1;grid-row:1;}.hB{grid-column:2;grid-row:1;}.hC{grid-column:1;grid-row:2;}.hD{grid-column:2;grid-row:2;}
+@media (max-width:640px){.hA,.hB,.hC,.hD{grid-column:1;grid-row:auto;}}
 </style>
 </head>
 <body>
@@ -102,8 +104,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 
 <main>
 <div class="tabpanel active" id="tab-home">
-  <div id="leftCol" style="grid-column:1;grid-row:1 / span 3;display:flex;flex-direction:column;gap:14px;align-self:start;min-width:0;">
-  <div class="card">
+  <div class="card hA" style="display:flex;flex-direction:column;">
     <h2>Jog</h2>
     <div class="steps" id="steps"></div>
     <div class="jog">
@@ -120,20 +121,20 @@ button:disabled { opacity: .35; cursor: not-allowed; }
       <input id="feed" type="number" value="1000" style="width:80px">
     </div>
   </div>
-  <div class="card" id="camCard" style="display:none;">
+
+  <div class="card hB" style="display:flex;flex-direction:column;">
+    <h2 style="display:flex;align-items:center;gap:8px;">Podgląd G-code <span id="gcName" style="text-transform:none;color:#ccc"></span><span style="margin-left:auto;"><button class="startBtn" title="START: uruchamia wczytany plik (👁️) na laserze" style="background:#2b8a3e;color:#fff;font-weight:bold;">▶️ START</button><button class="stopBtn" title="STOP: wstrzymanie (!), soft reset (Ctrl-X) i M5" style="background:#c92a2a;color:#fff;font-weight:bold;">🛑 STOP</button></span></h2>
+    <canvas id="gcCanvas" style="width:100%;height:0;flex:1 1 0;min-height:230px;display:block;background:#000;border:1px solid #333;border-radius:4px;"></canvas>
+    <div id="gcInfo" class="warn" style="margin-top:4px;">Kliknij 👁️ przy pliku, żeby wczytać ścieżki. <span style="color:#e03131">━</span> laser włączony · <span style="color:#666">━</span> przejazd · <span style="color:#51cf66">━</span> wykonane</div>
+  </div>
+
+  <div class="card hC" id="camCard" style="display:none;">
     <h2>Kamera <span class="camStatus" style="text-transform:none;color:#ccc"></span></h2>
     <div id="camBox1" class="camBox" title="Kliknij, aby powiększyć" style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:none;"><video id="camVid" muted playsinline autoplay style="width:100%;display:none;"></video><button class="camClose" title="Zamknij (Esc)">Zamknij</button><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
     <div class="row" style="margin-top:8px;margin-bottom:0;"><button class="camReload">🔄 Połącz ponownie</button></div>
   </div>
-  </div>
 
-  <div class="card" style="grid-column:2;">
-    <h2 style="display:flex;align-items:center;gap:8px;">Podgląd G-code <span id="gcName" style="text-transform:none;color:#ccc"></span><span style="margin-left:auto;"><button class="startBtn" title="START: uruchamia wczytany plik (👁️) na laserze" style="background:#2b8a3e;color:#fff;font-weight:bold;">▶️ START</button><button class="stopBtn" title="STOP: wstrzymanie (!), soft reset (Ctrl-X) i M5" style="background:#c92a2a;color:#fff;font-weight:bold;">🛑 STOP</button></span></h2>
-    <canvas id="gcCanvas" style="width:100%;height:230px;display:block;background:#000;border:1px solid #333;border-radius:4px;"></canvas>
-    <div id="gcInfo" class="warn" style="margin-top:4px;">Kliknij 👁️ przy pliku, żeby wczytać ścieżki. <span style="color:#e03131">━</span> laser włączony · <span style="color:#666">━</span> przejazd · <span style="color:#51cf66">━</span> wykonane</div>
-  </div>
-
-  <div class="card" style="grid-column:2;">
+  <div class="card hD" style="display:flex;flex-direction:column;">
     <h2>Pliki karty SD (.nc)</h2>
     <div class="cfgbar">
       <span id="sdPath" class="pos" style="font-size:13px;">/</span>
@@ -142,7 +143,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
       <input type="file" id="sdUploadFile" accept=".nc" style="display:none">
       <span id="sdStatus" class="warn"></span>
     </div>
-    <table class="cfg" id="sdTable" style="display:block;max-height:140px;overflow-y:auto;">
+    <table class="cfg" id="sdTable" style="display:block;flex:1 1 0;min-height:140px;overflow-y:auto;">
       <thead style="display:table;width:100%;table-layout:fixed;"><tr><th>Nazwa</th><th>Rozmiar</th><th></th></tr></thead>
       <tbody id="sdBody" style="display:table;width:100%;table-layout:fixed;"><tr><td colspan="3" class="desc">Kliknij "Odśwież"</td></tr></tbody>
     </table>
@@ -1113,6 +1114,7 @@ async function gcStartTracking(fullpath, name) {
 }
 
 window.addEventListener('resize', () => { if (GC.segs) { gcRenderBase(); } gcDraw(); });
+if (window.ResizeObserver) new ResizeObserver(() => { if (GC.segs) gcRenderBase(); gcDraw(); }).observe(gcCanvas);
 gcDraw();
 
 // --- Pliki na karcie SD w zakładce Update (tylko podglad + pobierz) ---
