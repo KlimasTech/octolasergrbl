@@ -187,13 +187,12 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   <div class="card full">
     <h2>Kamera</h2>
     <label class="row" style="gap:10px;cursor:pointer;font-size:15px;"><input type="checkbox" id="camEnable" style="width:18px;height:18px;"> Włącz obsługę kamery</label>
-    <div class="row"><label style="min-width:110px;">Adres RTSP:</label><input id="camRtsp" type="text" placeholder="rtsp://user:haslo@192.168.1.50:554/stream1" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
-    <div class="row"><label style="min-width:110px;">Login:</label><input id="camUser" type="text" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
-    <div class="row"><label style="min-width:110px;">Hasło:</label><input id="camPass" type="password" autocomplete="new-password" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
-    <div class="row"><label style="min-width:110px;">Bramka wideo:</label><input id="camGw" type="text" placeholder="http://10.10.1.10:8766" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
+    <div class="row"><label style="min-width:130px;">Adres kamery:</label><input id="camHost" type="text" placeholder="10.10.4.28" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
+    <div class="row"><label style="min-width:130px;">Port HTTP:</label><input id="camPort" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
+    <div class="row"><label style="min-width:130px;">Rozdzielczość:</label><select id="camRes"><option value="low">niska (szybciej)</option><option value="high">wysoka</option></select></div>
     <div class="row"><button id="camSave">💾 Zapisz i połącz</button><span class="camStatus warn" style="margin:0;"></span></div>
     <div id="camBox2" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:block;"><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
-    <p class="warn">Przeglądarka nie odtwarza RTSP, więc obraz idzie przez bramkę <code>camera_gateway.py</code> (RTSP→MJPEG, ffmpeg), uruchomioną na komputerze w sieci. Login i hasło są zapisane tylko w tej przeglądarce (localStorage) i przekazywane bramce w adresie połączenia.</p>
+    <p class="warn">Obraz to zdjęcia pobierane wprost z kamery (<code>/cgi-bin/snapshot.sh</code>, ok. 1 klatka/s), bez bramki. Przeglądarka nie odtwarza RTSP, dlatego wystarczy sam adres (można wkleić też <code>rtsp://adres/...</code> – użyty zostanie tylko host). Kamera musi mieć wyjątek bez hasła dla <code>snapshot.sh</code> w <code>httpd.conf</code>.</p>
   </div>
 </div>
 
@@ -386,30 +385,34 @@ async function startLaser() {
 }
 document.querySelectorAll('.startBtn').forEach(b => b.onclick = startLaser);
 
-// --- Kamera ---
+// --- Kamera (zdjęcia prosto z kamery, bez bramki) ---
 const camGet = k => localStorage.getItem('octo_cam_' + k);
 const camSet = (k, v) => localStorage.setItem('octo_cam_' + k, v);
+const camHostOf = v => (String(v).trim().match(/^(?:[a-z0-9+.-]+:\/\/)?(?:[^@\/]*@)?([^\/:?#]+)/i) || [])[1] || '';
 const cam = {
   on: camGet('on') === '1',
-  rtsp: camGet('rtsp') || 'rtsp://10.10.4.28/ch0_0.h264',
-  user: camGet('user') === null ? 'admin' : camGet('user'),
-  pass: camGet('pass') || '',
-  gw: camGet('gw') || ((location.port === '8765' || location.hostname === 'localhost') ? `http://${location.hostname}:8766` : 'http://10.10.1.10:8766')
+  host: camGet('host') || '10.10.4.28',
+  port: camGet('port') || '8080',
+  res: camGet('res') || 'low'
 };
-let camAbort = null;
+let camTimer = null, camGen = 0;
 const camStatus = t => {
   const live = t === 'na żywo';
   document.querySelectorAll('.camStatus').forEach(e => { e.textContent = live ? t : ''; });
   document.querySelectorAll('.camMsg').forEach(e => { e.textContent = live ? '' : t; });
 };
-function camSrc() {
-  let u = cam.rtsp;
-  if (cam.user) u = u.replace(/^(rtsps?:\/\/)(?:[^@\/]*@)?/i, '$1' + encodeURIComponent(cam.user) + ':' + encodeURIComponent(cam.pass) + '@');
-  return cam.gw.replace(/\/+$/, '') + '/camera.mjpg?rtsp=' + encodeURIComponent(u) + '&_=' + Date.now();
-}
 function camStop() {
-  if (camAbort) { camAbort.abort(); camAbort = null; }
-  ['#camImg', '#camImg2'].forEach(s => { const i = $(s); i.onload = i.onerror = null; i.removeAttribute('src'); });
+  camGen++; clearTimeout(camTimer); camTimer = null;
+  ['#camImg', '#camImg2'].forEach(s => $(s).removeAttribute('src'));
+}
+function camLoop(img, gen) {
+  const probe = new Image();
+  let done = false;
+  const next = ms => { camTimer = setTimeout(() => camLoop(img, gen), ms); };
+  const wd = setTimeout(() => { if (done) return; done = true; probe.onload = probe.onerror = null; probe.src = ''; if (gen !== camGen) return; camStatus('kamera nie odpowiada (' + cam.host + ':' + cam.port + ')'); next(3000); }, 10000);
+  probe.onload = () => { if (done) return; done = true; clearTimeout(wd); if (gen !== camGen) return; img.src = probe.src; camStatus('na żywo'); next(150); };
+  probe.onerror = () => { if (done) return; done = true; clearTimeout(wd); if (gen !== camGen) return; camStatus('brak obrazu z kamery (' + cam.host + ':' + cam.port + ') – sprawdź adres/zasilanie lub czy snapshot.sh jest dostępny bez hasła'); next(3000); };
+  probe.src = `http://${cam.host}:${cam.port}/cgi-bin/snapshot.sh?res=${cam.res}&t=${Date.now()}`;
 }
 function camRefresh() {
   const tab = document.querySelector('.tabbtn.active').dataset.tab;
@@ -419,33 +422,21 @@ function camRefresh() {
   $('#camBox2').style.display = tab === 'cam' && cam.on ? 'block' : 'none';
   if (!cam.on) { camStatus(''); return; }
   if (!img) return;
-  if (!cam.rtsp) { camStatus('podaj adres RTSP w zakładce Kamera'); return; }
+  if (!cam.host) { camStatus('podaj adres kamery w zakładce Kamera'); return; }
   camStatus('łączenie...');
-  const src = camSrc();
-  img.onload = () => camStatus('na żywo');
-  img.onerror = async () => {
-    camStatus('brak obrazu');
-    camAbort = new AbortController();
-    try {
-      const r = await fetch(src, {signal: camAbort.signal});
-      if (!r.ok) camStatus('błąd: ' + (await r.text()));
-      else camAbort.abort();
-    } catch (e) {
-      if (e.name !== 'AbortError') camStatus('bramka niedostępna (' + cam.gw + ')');
-    }
-  };
-  img.src = src;
+  camLoop(img, camGen);
 }
 $('#camEnable').checked = cam.on;
-$('#camRtsp').value = cam.rtsp;
-$('#camGw').value = cam.gw;
-$('#camUser').value = cam.user;
-$('#camPass').value = cam.pass;
+$('#camHost').value = cam.host;
+$('#camPort').value = cam.port;
+$('#camRes').value = cam.res;
 $('#camEnable').onchange = e => { cam.on = e.target.checked; camSet('on', cam.on ? '1' : '0'); camRefresh(); };
 $('#camSave').onclick = () => {
-  cam.rtsp = $('#camRtsp').value.trim(); cam.gw = $('#camGw').value.trim() || cam.gw;
-  cam.user = $('#camUser').value.trim(); cam.pass = $('#camPass').value;
-  camSet('rtsp', cam.rtsp); camSet('gw', cam.gw); camSet('user', cam.user); camSet('pass', cam.pass);
+  cam.host = camHostOf($('#camHost').value) || cam.host;
+  cam.port = String(parseInt($('#camPort').value, 10) || 8080);
+  cam.res = $('#camRes').value;
+  $('#camHost').value = cam.host; $('#camPort').value = cam.port;
+  camSet('host', cam.host); camSet('port', cam.port); camSet('res', cam.res);
   camRefresh();
 };
 document.querySelectorAll('.camReload').forEach(b => b.onclick = () => camRefresh());
