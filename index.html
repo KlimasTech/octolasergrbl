@@ -93,6 +93,10 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 ::-webkit-scrollbar-thumb:active{background:var(--acc);}
 ::-webkit-scrollbar-corner{background:transparent;}
 @supports (-moz-appearance:none){*{scrollbar-width:thin;scrollbar-color:#3b3b43 #141416;}}
+#sdTable th:nth-child(2),#sdTable td:nth-child(2){width:84px;}
+#sdTable th:nth-child(3),#sdTable td:nth-child(3){width:96px;text-align:right;white-space:nowrap;}
+#updSdTable th:nth-child(2),#updSdTable td:nth-child(2){width:84px;}
+#updSdTable th:nth-child(3),#updSdTable td:nth-child(3){width:124px;text-align:right;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -1209,8 +1213,17 @@ function renderUpdSdTable(data) {
     const nameCell = isDir
       ? `<button data-updir="${f.name}" title="Otwórz folder">📁 ${f.name}</button>`
       : (f.name.replace(/^\//, '') === 'index.html.gz' ? `📄 <b style="color:#ffd43b">${f.name}</b> <span class="desc">(WebGui)</span>` : `📄 ${f.name}`);
-    tr.innerHTML = `<td>${nameCell}</td><td>${isDir ? '' : f.size}</td><td></td>`;
+    tr.innerHTML = `<td>${nameCell}</td><td>${isDir ? '' : f.size}</td><td>${isDir ? '' : `<button data-updl="${f.name}" title="Pobierz plik na komputer">⬇️ Pobierz</button>`}</td>`;
     body.appendChild(tr);
+  });
+  body.querySelectorAll('[data-updl]').forEach(btn => {
+    btn.onclick = () => {
+      const base = (typeof ipInput !== 'undefined') ? 'http://' + ipInput.value.trim() : '';
+      const rel = (updSdPath.replace(/\/?$/, '/') + btn.dataset.updl).split('/').map(encodeURIComponent).join('/');
+      const a = document.createElement('a');
+      a.href = base + rel; a.download = btn.dataset.updl;
+      document.body.appendChild(a); a.click(); a.remove();
+    };
   });
   body.querySelectorAll('[data-updir]').forEach(btn => {
     btn.onclick = () => updSdList(updSdPath.replace(/\/?$/, '/') + btn.dataset.updir + '/');
