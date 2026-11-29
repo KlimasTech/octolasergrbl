@@ -145,7 +145,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   </div>
   <div class="card" id="camCard" style="grid-column:1;grid-row:4;display:none;">
     <h2>Kamera <span class="camStatus" style="text-transform:none;color:#ccc"></span></h2>
-    <div style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:block;"><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
+    <div style="position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg" alt="" style="width:100%;display:none;"><video id="camVid" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
     <div class="row" style="margin-top:8px;margin-bottom:0;"><button class="camReload">🔄 Połącz ponownie</button></div>
   </div>
 </div>
@@ -189,10 +189,12 @@ button:disabled { opacity: .35; cursor: not-allowed; }
     <label class="row" style="gap:10px;cursor:pointer;font-size:15px;"><input type="checkbox" id="camEnable" style="width:18px;height:18px;"> Włącz obsługę kamery</label>
     <div class="row"><label style="min-width:130px;">Adres kamery:</label><input id="camHost" type="text" placeholder="10.10.4.28" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><label style="min-width:130px;">Port HTTP:</label><input id="camPort" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
-    <div class="row"><label style="min-width:130px;">Rozdzielczość:</label><select id="camRes"><option value="low">niska (szybciej)</option><option value="high">wysoka</option></select></div>
+    <div class="row"><label style="min-width:130px;">Tryb obrazu:</label><select id="camMode"><option value="video">wideo na żywo (go2rtc)</option><option value="snap">zdjęcia ~1/s (snapshot)</option></select></div>
+    <div class="row"><label style="min-width:130px;">Port go2rtc:</label><input id="camGport" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
+    <div class="row"><label style="min-width:130px;">Rozdzielczość:</label><select id="camRes"><option value="low">niska 640×360 (lżej)</option><option value="high">wysoka 1080p (ciężej)</option></select></div>
     <div class="row"><button id="camSave">💾 Zapisz i połącz</button><span class="camStatus warn" style="margin:0;"></span></div>
-    <div id="camBox2" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:block;"><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
-    <p class="warn">Obraz to zdjęcia pobierane wprost z kamery (<code>/cgi-bin/snapshot.sh</code>, ok. 1 klatka/s), bez bramki. Przeglądarka nie odtwarza RTSP, dlatego wystarczy sam adres (można wkleić też <code>rtsp://adres/...</code> – użyty zostanie tylko host). Kamera musi mieć wyjątek bez hasła dla <code>snapshot.sh</code> w <code>httpd.conf</code>.</p>
+    <div id="camBox2" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:none;"><video id="camVid2" muted playsinline autoplay style="width:100%;display:none;"></video><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
+    <p class="warn">Wideo idzie wprost z kamery przez go2rtc (<code>:1984</code>, H.264/MP4, bez bramki i bez hasła w sieci LAN). Przeglądarka nie odtwarza RTSP, więc używany jest tylko host z adresu (można wkleić też <code>rtsp://adres/...</code>). Tryb „zdjęcia” pobiera <code>/cgi-bin/snapshot.sh</code> z portu HTTP kamery (ok. 1 klatka/s) i jest zapasowy.</p>
   </div>
 </div>
 
@@ -385,7 +387,7 @@ async function startLaser() {
 }
 document.querySelectorAll('.startBtn').forEach(b => b.onclick = startLaser);
 
-// --- Kamera (zdjęcia prosto z kamery, bez bramki) ---
+// --- Kamera (wprost z kamery: wideo go2rtc lub zdjęcia snapshot) ---
 const camGet = k => localStorage.getItem('octo_cam_' + k);
 const camSet = (k, v) => localStorage.setItem('octo_cam_' + k, v);
 const camHostOf = v => (String(v).trim().match(/^(?:[a-z0-9+.-]+:\/\/)?(?:[^@\/]*@)?([^\/:?#]+)/i) || [])[1] || '';
@@ -393,6 +395,8 @@ const cam = {
   on: camGet('on') === '1',
   host: camGet('host') || '10.10.4.28',
   port: camGet('port') || '8080',
+  gport: camGet('gport') || '1984',
+  mode: camGet('mode') || 'video',
   res: camGet('res') || 'low'
 };
 let camTimer = null, camGen = 0;
@@ -404,39 +408,61 @@ const camStatus = t => {
 function camStop() {
   camGen++; clearTimeout(camTimer); camTimer = null;
   ['#camImg', '#camImg2'].forEach(s => $(s).removeAttribute('src'));
+  ['#camVid', '#camVid2'].forEach(s => { const v = $(s); v.onplaying = v.onerror = v.onended = null; v.pause(); v.removeAttribute('src'); v.load(); });
 }
-function camLoop(img, gen) {
+function camSnapLoop(img, gen) {
   const probe = new Image();
   let done = false;
-  const next = ms => { camTimer = setTimeout(() => camLoop(img, gen), ms); };
+  const next = ms => { camTimer = setTimeout(() => camSnapLoop(img, gen), ms); };
   const wd = setTimeout(() => { if (done) return; done = true; probe.onload = probe.onerror = null; probe.src = ''; if (gen !== camGen) return; camStatus('kamera nie odpowiada (' + cam.host + ':' + cam.port + ')'); next(3000); }, 10000);
   probe.onload = () => { if (done) return; done = true; clearTimeout(wd); if (gen !== camGen) return; img.src = probe.src; camStatus('na żywo'); next(150); };
   probe.onerror = () => { if (done) return; done = true; clearTimeout(wd); if (gen !== camGen) return; camStatus('brak obrazu z kamery (' + cam.host + ':' + cam.port + ') – sprawdź adres/zasilanie lub czy snapshot.sh jest dostępny bez hasła'); next(3000); };
   probe.src = `http://${cam.host}:${cam.port}/cgi-bin/snapshot.sh?res=${cam.res}&t=${Date.now()}`;
 }
+function camVideo(v, gen) {
+  const retry = msg => { if (gen !== camGen) return; camStatus(msg); clearTimeout(camTimer); camTimer = setTimeout(() => { if (gen === camGen) camVideo(v, gen); }, 3000); };
+  const stream = cam.res === 'high' ? 'cam_hd' : 'cam';
+  v.onplaying = () => { if (gen === camGen) { clearTimeout(camTimer); camStatus('na żywo'); } };
+  v.onerror = () => retry('brak wideo z kamery (' + cam.host + ':' + cam.gport + ') – ponawiam…');
+  v.onended = () => retry('strumień zakończony – ponawiam…');
+  v.src = `http://${cam.host}:${cam.gport}/api/stream.mp4?src=${stream}&t=${Date.now()}`;
+  v.muted = true;
+  const p = v.play(); if (p && p.catch) p.catch(() => {});
+  clearTimeout(camTimer);
+  camTimer = setTimeout(() => { if (gen === camGen && v.readyState < 3) retry('kamera nie odpowiada (' + cam.host + ':' + cam.gport + ') – ponawiam…'); }, 20000);
+}
 function camRefresh() {
   const tab = document.querySelector('.tabbtn.active').dataset.tab;
   $('#camCard').style.display = cam.on ? '' : 'none';
   camStop();
-  const img = tab === 'home' ? $('#camImg') : tab === 'cam' ? $('#camImg2') : null;
+  const where = tab === 'home' ? '' : tab === 'cam' ? '2' : null;
   $('#camBox2').style.display = tab === 'cam' && cam.on ? 'block' : 'none';
+  ['', '2'].forEach(n => {
+    $('#camImg' + n).style.display = cam.mode === 'snap' ? 'block' : 'none';
+    $('#camVid' + n).style.display = cam.mode === 'video' ? 'block' : 'none';
+  });
   if (!cam.on) { camStatus(''); return; }
-  if (!img) return;
+  if (where === null) return;
   if (!cam.host) { camStatus('podaj adres kamery w zakładce Kamera'); return; }
   camStatus('łączenie...');
-  camLoop(img, camGen);
+  if (cam.mode === 'snap') camSnapLoop($('#camImg' + where), camGen);
+  else camVideo($('#camVid' + where), camGen);
 }
 $('#camEnable').checked = cam.on;
 $('#camHost').value = cam.host;
 $('#camPort').value = cam.port;
+$('#camGport').value = cam.gport;
+$('#camMode').value = cam.mode;
 $('#camRes').value = cam.res;
 $('#camEnable').onchange = e => { cam.on = e.target.checked; camSet('on', cam.on ? '1' : '0'); camRefresh(); };
 $('#camSave').onclick = () => {
   cam.host = camHostOf($('#camHost').value) || cam.host;
   cam.port = String(parseInt($('#camPort').value, 10) || 8080);
+  cam.gport = String(parseInt($('#camGport').value, 10) || 1984);
+  cam.mode = $('#camMode').value;
   cam.res = $('#camRes').value;
-  $('#camHost').value = cam.host; $('#camPort').value = cam.port;
-  camSet('host', cam.host); camSet('port', cam.port); camSet('res', cam.res);
+  $('#camHost').value = cam.host; $('#camPort').value = cam.port; $('#camGport').value = cam.gport;
+  camSet('host', cam.host); camSet('port', cam.port); camSet('gport', cam.gport); camSet('mode', cam.mode); camSet('res', cam.res);
   camRefresh();
 };
 document.querySelectorAll('.camReload').forEach(b => b.onclick = () => camRefresh());
