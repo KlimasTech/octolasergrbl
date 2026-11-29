@@ -51,6 +51,10 @@ użyj zakładki **Update** w panelu (przycisk "Update" + wybór pliku
 
 ![Home](assets/screenshots/01_panel_home.png)
 
+Praca lasera: podgląd ścieżek G-code ze śledzeniem pozycji, podgląd z kamery i konsola z aktualnie wykonywanymi komendami.
+
+![Praca lasera](assets/screenshots/02_panel_praca_lasera.jpg)
+
 ## Wymagania
 
 - Python 3.x (tylko biblioteka standardowa — żadnych zależności)
