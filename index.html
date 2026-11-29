@@ -190,10 +190,12 @@ button:disabled { opacity: .35; cursor: not-allowed; }
     <h2>Kamera</h2>
     <label class="row" style="gap:10px;cursor:pointer;font-size:15px;"><input type="checkbox" id="camEnable" style="width:18px;height:18px;"> Włącz obsługę kamery</label>
     <div class="row"><label style="min-width:110px;">Adres RTSP:</label><input id="camRtsp" type="text" placeholder="rtsp://user:haslo@192.168.1.50:554/stream1" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
+    <div class="row"><label style="min-width:110px;">Login:</label><input id="camUser" type="text" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
+    <div class="row"><label style="min-width:110px;">Hasło:</label><input id="camPass" type="password" autocomplete="new-password" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><label style="min-width:110px;">Bramka wideo:</label><input id="camGw" type="text" placeholder="http://10.10.1.10:8766" autocomplete="off" style="flex:1;min-width:0;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><button id="camSave">💾 Zapisz i połącz</button><span class="camStatus warn" style="margin:0;"></span></div>
     <div id="camBox2" style="display:none;max-width:480px;margin-top:6px;position:relative;background:#000;border:1px solid #333;border-radius:4px;min-height:150px;"><img id="camImg2" alt="" style="width:100%;display:block;"><div class="camMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#f08c00;font-size:13px;word-break:break-word;pointer-events:none;"></div></div>
-    <p class="warn">Przeglądarka nie odtwarza RTSP, więc obraz idzie przez bramkę <code>camera_gateway.py</code> (RTSP→MJPEG, ffmpeg), uruchomioną na komputerze w sieci. Adres RTSP z hasłem jest zapisany tylko w tej przeglądarce (localStorage) i przekazywany bramce.</p>
+    <p class="warn">Przeglądarka nie odtwarza RTSP, więc obraz idzie przez bramkę <code>camera_gateway.py</code> (RTSP→MJPEG, ffmpeg), uruchomioną na komputerze w sieci. Login i hasło są zapisane tylko w tej przeglądarce (localStorage) i przekazywane bramce w adresie połączenia.</p>
   </div>
 </div>
 
@@ -370,6 +372,8 @@ const camSet = (k, v) => localStorage.setItem('octo_cam_' + k, v);
 const cam = {
   on: camGet('on') === '1',
   rtsp: camGet('rtsp') || 'rtsp://10.10.4.28/ch0_0.h264',
+  user: camGet('user') || '',
+  pass: camGet('pass') || '',
   gw: camGet('gw') || ((location.port === '8765' || location.hostname === 'localhost') ? `http://${location.hostname}:8766` : 'http://10.10.1.10:8766')
 };
 let camAbort = null;
@@ -379,7 +383,8 @@ const camStatus = t => {
   document.querySelectorAll('.camMsg').forEach(e => { e.textContent = live ? '' : t; });
 };
 function camSrc() {
-  const u = cam.rtsp;
+  let u = cam.rtsp;
+  if (cam.user) u = u.replace(/^(rtsps?:\/\/)(?:[^@\/]*@)?/i, '$1' + encodeURIComponent(cam.user) + ':' + encodeURIComponent(cam.pass) + '@');
   return cam.gw.replace(/\/+$/, '') + '/camera.mjpg?rtsp=' + encodeURIComponent(u) + '&_=' + Date.now();
 }
 function camStop() {
@@ -414,10 +419,13 @@ function camRefresh() {
 $('#camEnable').checked = cam.on;
 $('#camRtsp').value = cam.rtsp;
 $('#camGw').value = cam.gw;
+$('#camUser').value = cam.user;
+$('#camPass').value = cam.pass;
 $('#camEnable').onchange = e => { cam.on = e.target.checked; camSet('on', cam.on ? '1' : '0'); camRefresh(); };
 $('#camSave').onclick = () => {
   cam.rtsp = $('#camRtsp').value.trim(); cam.gw = $('#camGw').value.trim() || cam.gw;
-  camSet('rtsp', cam.rtsp); camSet('gw', cam.gw);
+  cam.user = $('#camUser').value.trim(); cam.pass = $('#camPass').value;
+  camSet('rtsp', cam.rtsp); camSet('gw', cam.gw); camSet('user', cam.user); camSet('pass', cam.pass);
   camRefresh();
 };
 document.querySelectorAll('.camReload').forEach(b => b.onclick = () => camRefresh());
