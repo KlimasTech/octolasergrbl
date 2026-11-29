@@ -209,7 +209,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
     <div class="row"><label id="camPortLbl" style="min-width:130px;">Port:</label><input id="camPort" type="number" min="1" max="65535" style="width:90px;background:#000;color:#fff;border:1px solid #444;border-radius:4px;padding:6px;font-family:monospace;"></div>
     <div class="row"><label style="min-width:130px;">Tryb obrazu:</label><select id="camMode"><option value="video">wideo na żywo (go2rtc)</option><option value="snap">zdjęcia ~1/s (snapshot)</option></select></div>
     <div class="row"><label style="min-width:130px;">Rozdzielczość:</label><select id="camRes"><option value="low">niska 640×360 (lżej)</option><option value="high">wysoka 1080p (ciężej)</option></select></div>
-    <div class="row"><button id="camSave">💾 Zapisz i połącz</button><span id="camTestStatus" class="warn" style="margin:0;"></span></div>
+    <div class="row"><button id="camSave">💾 Zapisz</button><button id="camTest">🔌 Testuj</button><span id="camTestStatus" class="warn" style="margin:0;"></span></div>
   </div>
 </div>
 
@@ -452,16 +452,16 @@ async function showAlert(msg) {
   try { await showConfirm(msg); } finally { c.style.display = ''; }
 }
 // test polaczenia z kamera: { ok, msg }
-function camTestConnection() {
-  const t0 = cam.mode === 'snap' ? 10000 : 20000;
-  if (cam.mode === 'snap') {
+function camTestConnection(c = cam) {
+  const t0 = c.mode === 'snap' ? 10000 : 20000;
+  if (c.mode === 'snap') {
     return new Promise(resolve => {
       const probe = new Image();
       const end = r => { clearTimeout(wd); probe.onload = probe.onerror = null; resolve(r); };
-      const wd = setTimeout(() => end({ok: false, msg: `Kamera nie odpowiada (${cam.host}:${cam.port}) – przekroczono czas ${t0 / 1000} s.`}), t0);
+      const wd = setTimeout(() => end({ok: false, msg: `Kamera nie odpowiada (${c.host}:${c.port}) – przekroczono czas ${t0 / 1000} s.`}), t0);
       probe.onload = () => end({ok: true});
-      probe.onerror = () => end({ok: false, msg: `Nie można pobrać zdjęcia z kamery (http://${cam.host}:${cam.port}/cgi-bin/snapshot.sh).\nSprawdź adres, port, zasilanie kamery i czy snapshot.sh jest dostępny bez hasła.`});
-      probe.src = `http://${cam.host}:${cam.port}/cgi-bin/snapshot.sh?res=${cam.res}&t=${Date.now()}`;
+      probe.onerror = () => end({ok: false, msg: `Nie można pobrać zdjęcia z kamery (http://${c.host}:${c.port}/cgi-bin/snapshot.sh).\nSprawdź adres, port, zasilanie kamery i czy snapshot.sh jest dostępny bez hasła.`});
+      probe.src = `http://${c.host}:${c.port}/cgi-bin/snapshot.sh?res=${c.res}&t=${Date.now()}`;
     });
   }
   return (async () => {
@@ -469,15 +469,15 @@ function camTestConnection() {
     let timedOut = false;
     const wd = setTimeout(() => { timedOut = true; ctl.abort(); }, t0);
     try {
-      const stream = cam.res === 'high' ? 'cam_hd' : 'cam';
-      const r = await fetch(`http://${cam.host}:${cam.gport}/api/stream.mp4?src=${stream}&t=${Date.now()}`, {signal: ctl.signal});
-      if (!r.ok) return {ok: false, msg: `go2rtc (${cam.host}:${cam.gport}) odpowiedział błędem HTTP ${r.status}.`};
+      const stream = c.res === 'high' ? 'cam_hd' : 'cam';
+      const r = await fetch(`http://${c.host}:${c.gport}/api/stream.mp4?src=${stream}&t=${Date.now()}`, {signal: ctl.signal});
+      if (!r.ok) return {ok: false, msg: `go2rtc (${c.host}:${c.gport}) odpowiedział błędem HTTP ${r.status}.`};
       const chunk = await r.body.getReader().read();
-      if (!chunk.value || !chunk.value.length) return {ok: false, msg: `go2rtc (${cam.host}:${cam.gport}) nie wysłał obrazu.`};
+      if (!chunk.value || !chunk.value.length) return {ok: false, msg: `go2rtc (${c.host}:${c.gport}) nie wysłał obrazu.`};
       return {ok: true};
     } catch (e) {
-      if (timedOut) return {ok: false, msg: `go2rtc (${cam.host}:${cam.gport}) nie dostarczył obrazu w ciągu ${t0 / 1000} s.`};
-      return {ok: false, msg: `Nie można połączyć się z go2rtc (${cam.host}:${cam.gport}).\nSprawdź adres, port i czy go2rtc działa na kamerze.`};
+      if (timedOut) return {ok: false, msg: `go2rtc (${c.host}:${c.gport}) nie dostarczył obrazu w ciągu ${t0 / 1000} s.`};
+      return {ok: false, msg: `Nie można połączyć się z go2rtc (${c.host}:${c.gport}).\nSprawdź adres, port i czy go2rtc działa na kamerze.`};
     } finally {
       clearTimeout(wd); ctl.abort();
     }
@@ -514,21 +514,38 @@ camPortSync();
 $('#camMode').onchange = e => camSetMode(e.target.value);
 $('#camRes').value = cam.res;
 $('#camEnable').onchange = e => { cam.on = e.target.checked; camSet('on', cam.on ? '1' : '0'); camRefresh(); };
+// wartosci z formularza (bez zapisu) - do testu
+const camFormValues = () => {
+  const v = parseInt($('#camPort').value, 10);
+  return {
+    mode: cam.mode,
+    host: camHostOf($('#camHost').value),
+    port: cam.mode === 'snap' ? String(v || 8080) : cam.port,
+    gport: cam.mode === 'video' ? String(v || 1984) : cam.gport,
+    res: $('#camRes').value
+  };
+};
+const camSetStatus = (ok, txt) => { const st = $('#camTestStatus'); st.style.color = ok === null ? '' : ok ? '#51cf66' : '#ff6b6b'; st.textContent = txt; };
 $('#camSave').onclick = async () => {
-  const btn = $('#camSave'), st = $('#camTestStatus');
   const host = camHostOf($('#camHost').value);
-  if (!host) { st.style.color = '#ff6b6b'; st.textContent = '✖ brak adresu'; await showAlert('Podaj adres kamery.'); return; }
+  if (!host) { camSetStatus(false, '✖ brak adresu'); await showAlert('Podaj adres kamery.'); return; }
   cam.host = host;
   camCommitPort();
   cam.res = $('#camRes').value;
   $('#camHost').value = cam.host; camPortSync();
   camSet('host', cam.host); camSet('res', cam.res);
-  camStop();
-  btn.disabled = true; st.style.color = ''; st.textContent = 'łączenie…';
-  const r = await camTestConnection();
-  btn.disabled = false;
-  if (r.ok) { st.style.color = '#51cf66'; st.textContent = '✔ połączono' + (cam.on ? '' : ' (obsługa kamery wyłączona)'); }
-  else { st.style.color = '#ff6b6b'; st.textContent = '✖ brak połączenia'; await showAlert(r.msg); }
+  camSetStatus(true, '✔ zapisano');
+};
+$('#camTest').onclick = async () => {
+  const c = camFormValues();
+  if (!c.host) { camSetStatus(false, '✖ brak adresu'); await showAlert('Podaj adres kamery.'); return; }
+  const b1 = $('#camSave'), b2 = $('#camTest');
+  b1.disabled = b2.disabled = true; camStop();
+  camSetStatus(null, 'testuję…');
+  const r = await camTestConnection(c);
+  b1.disabled = b2.disabled = false;
+  if (r.ok) camSetStatus(true, '✔ połączono');
+  else { camSetStatus(false, '✖ brak połączenia'); await showAlert(r.msg); }
 };
 document.querySelectorAll('.camReload').forEach(b => b.onclick = () => camRefresh());
 document.querySelectorAll('.camBox').forEach(b => {
